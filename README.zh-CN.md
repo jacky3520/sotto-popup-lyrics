@@ -4,7 +4,7 @@
   <p>轻巧简洁的桌面悬浮歌词小工具</p>
   <p><strong><a href="https://github.com/jacky3520/sotto-popup-lyrics/releases/latest/download/Sotto.exe">下载 Windows 版</a></strong></p>
   <p><sub>支持 Windows 10 / 11 · 兼容 Spotify、Apple Music 与 TIDAL</sub></p>
-  <p><a href="README.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <strong>简体中文</strong></p>
+  <p><a href="README.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <strong>简体中文</strong> · <a href="README.es.md">Español</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
 </div>
 
 <br />
@@ -24,7 +24,7 @@
 - **自然透明圆角：** 采用逐像素透明绘制，在 Windows 10 与 11 上均无方角或黑边。
 - **跨播放器切换：** 支持 **Spotify**、**Apple Music** 与 **TIDAL**，自动追踪正在播放的应用。
 - **点击跳转与滚动：** 支持点击或拖动进度条跳转进度，展开模式下也可滚动浏览并点击任意歌词跳转。
-- **多语言界面：** 内置 **English**、**繁體中文** 与 **简体中文**，可在设置中随时切换。
+- **多语言界面：** 内置 **English**、**繁體中文**、**简体中文**、**Español**、**日本語** 与 **한국어**，可在设置中随时切换。
 
 ---
 
@@ -72,7 +72,7 @@
 | **播放 / 暂停 / 切歌** | 鼠标悬停后操作（精简条常驻显示） |
 | **微调歌词同步** | 展开模式下点击 `-0.5` 或 `+0.5`（点击中央数值归零） |
 | **设置与关于** | 点击齿轮图标，或从任务栏右下角图标右键打开 |
-| **调整透明度** | 点击半圆图标，或按 `O` |
+| **调整透明度** | 在**设置**中使用滑块自由调整，或点击半圆图标 / 按 `O` |
 | **窗口置顶** | 点击图钉图标 |
 | **隐藏 / 退出程序** | 点击任务栏右下角（时钟旁）的 Sotto 图标 |
 

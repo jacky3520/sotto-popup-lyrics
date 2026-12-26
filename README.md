@@ -4,7 +4,7 @@
   <p>Lyrics that float softly above everything you do.</p>
   <p><strong><a href="https://github.com/jacky3520/sotto-popup-lyrics/releases/latest/download/Sotto.exe">Download for Windows</a></strong></p>
   <p><sub>Windows 10 &amp; 11 only · Works with Spotify, Apple Music, and TIDAL</sub></p>
-  <p><strong>English</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.zh-CN.md">简体中文</a></p>
+  <p><strong>English</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.es.md">Español</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
 </div>
 
 <br />
@@ -24,6 +24,7 @@ No sign-in. No setup. Nothing heavy running in the background.
 - **Smooth rounded glass.** Soft edges and gentle transparency on Windows 10 and 11.
 - **Works with the apps you love.** Follows **Spotify**, **Apple Music**, and **TIDAL** automatically.
 - **Always in sync.** Time-synced lyrics appear right on beat and stay saved on your computer.
+- **Speaks your language.** Switch between **English**, **繁體中文**, **简体中文**, **Español**, **日本語**, and **한국어** anytime in Settings.
 
 ---
 
@@ -71,7 +72,7 @@ There is no installer and nothing extra to download. When you no longer want Sot
 | **Pause or skip songs** | Move your mouse over it *(always visible in Compact bar)* |
 | **Fix slightly early / late lyrics** | Hover in Expanded view and click `-0.5` or `+0.5` *(click the middle number to reset)* |
 | **Settings, Language & About** | Click the gear icon, or open from the taskbar icon |
-| **Adjust see-through level** | Click the half-circle icon, or press `O` |
+| **Adjust see-through level** | Drag the slider in **Settings**, click the half-circle icon, or press `O` |
 | **Keep above other windows** | Click the pin icon |
 | **Hide or quit** | Click the Sotto icon in the bottom-right taskbar corner *(next to the clock)* |
 
@@ -110,8 +111,8 @@ Released under the [GNU GPL v3](LICENSE).
 - Built with **PyQt6** (`WA_TranslucentBackground` per-pixel alpha), Windows SMTC (`winsdk`), and [LRCLIB](https://lrclib.net/).
 - Adaptive timers pause completely when idle or paused and animate at 60 fps only during transitions.
 - When frozen via PyInstaller (`.github/workflows/build-windows.yml`), `settings.json` and `cache/` live next to `Sotto.exe`.
-- Source files: `main.py`, `spotify_smtc.py`, `lyrics_client.py`, `settings_store.py`.
-- macOS and Linux ports are not built yet (they would require MediaRemote/AppleScript and MPRIS D-Bus adapters).
+- Source files: `main.py`, `settings_dialog.py`, `i18n.py`, `spotify_smtc.py`, `player_macos.py`, `player_linux.py`, `lyrics_client.py`, `settings_store.py`.
+- macOS (`osascript`) and Linux (`playerctl` / MPRIS) backends are currently in beta.
 
 </details>
 

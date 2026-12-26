@@ -21,6 +21,7 @@ from PyQt6.QtGui import (
     QRadialGradient,
 )
 from PyQt6.QtWidgets import (
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -235,6 +236,21 @@ class ToggleSwitch(QPushButton):
         p.end()
 
 
+class GlassComboBox(QComboBox):
+    """Minimal obsidian-glass combo box with crisp vector chevron."""
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        cx = self.width() - 14.0
+        cy = self.height() * 0.5
+        p.setPen(QPen(QColor(246, 244, 240, 175), 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.drawLine(QPointF(cx - 3.6, cy - 1.6), QPointF(cx, cy + 2.0))
+        p.drawLine(QPointF(cx, cy + 2.0), QPointF(cx + 3.6, cy - 1.6))
+        p.end()
+
+
 class SegmentedControl(QWidget):
     """Minimal pill segmented selector."""
 
@@ -268,7 +284,12 @@ class SegmentedControl(QWidget):
     def set_labels(self, label_map: dict[Any, str]) -> None:
         for val, text in label_map.items():
             if val in self._buttons:
-                self._buttons[val].setText(text)
+                btn = self._buttons[val]
+                btn.setText(text)
+                btn.updateGeometry()
+        self.updateGeometry()
+        if self.layout() is not None:
+            self.layout().activate()
 
     def set_selected(self, val: Any) -> None:
         self._selected = val
@@ -325,8 +346,12 @@ class SettingsDialog(QWidget):
             | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setFixedSize(428 + SHADOW_PAD * 2, 518 + SHADOW_PAD * 2)
-        self.setStyleSheet('QWidget { font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft YaHei UI", "PingFang TC", sans-serif; }')
+        self.setFixedSize(460 + SHADOW_PAD * 2, 522 + SHADOW_PAD * 2)
+        self.setStyleSheet(
+            'QWidget { font-family: "Segoe UI Variable Text", "Segoe UI", '
+            '"Microsoft JhengHei UI", "Microsoft YaHei UI", "Yu Gothic UI", '
+            '"Malgun Gothic", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo", sans-serif; }'
+        )
 
         root = QVBoxLayout(self)
         root.setContentsMargins(SHADOW_PAD + 20, SHADOW_PAD + 16, SHADOW_PAD + 20, SHADOW_PAD + 18)
@@ -404,19 +429,20 @@ class SettingsDialog(QWidget):
         self._sec_appearance = self._section_label()
         v.addWidget(self._sec_appearance)
 
-        # Language
+        # Language (sleek obsidian-glass dropdown scales cleanly across all 6 languages)
         r_lang = QHBoxLayout()
         self._lbl_lang = self._row_label()
         r_lang.addWidget(self._lbl_lang)
         r_lang.addStretch(1)
-        self._seg_lang = SegmentedControl(
-            [(k, label) for k, label in LANG_LABELS.items()],
-            self._lang,
-            self._on_lang,
-            self._accent,
-        )
-        r_lang.addWidget(self._seg_lang)
+        self._cmb_lang = GlassComboBox()
+        self._cmb_lang.setFixedSize(164, 28)
+        self._cmb_lang.setCursor(Qt.CursorShape.PointingHandCursor)
+        for code, label in LANG_LABELS.items():
+            self._cmb_lang.addItem(label, code)
+        self._cmb_lang.currentIndexChanged.connect(self._on_lang_combo)
+        r_lang.addWidget(self._cmb_lang)
         v.addLayout(r_lang)
+        self._apply_combo_style()
 
         # Opacity slider (smooth 10%–100% live adjustment)
         r_op = QHBoxLayout()
@@ -634,6 +660,35 @@ class SettingsDialog(QWidget):
         self._ctrl.set_language(lang)
         self.retranslate()
 
+    def _apply_combo_style(self) -> None:
+        r, g, b = self._accent.red(), self._accent.green(), self._accent.blue()
+        self._cmb_lang.setStyleSheet(
+            "QComboBox {"
+            "  background: rgba(255,255,255,0.07); color: rgba(246,244,240,0.92);"
+            "  border: 1px solid rgba(255,255,255,0.10); border-radius: 8px;"
+            "  padding: 2px 24px 2px 10px; font-size: 12px; font-weight: 500;"
+            "}"
+            "QComboBox:hover { background: rgba(255,255,255,0.11); }"
+            "QComboBox::drop-down { border: none; width: 22px; background: transparent; }"
+            "QComboBox::down-arrow { image: none; width: 0; height: 0; }"
+            "QComboBox QAbstractItemView {"
+            "  background: #1A1C23; color: rgba(246,244,240,0.92);"
+            "  border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;"
+            "  padding: 4px; outline: 0; selection-background-color: transparent;"
+            "}"
+            "QComboBox QAbstractItemView::item {"
+            "  padding: 5px 10px; border-radius: 6px; min-height: 22px;"
+            "}"
+            f"QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected {{"
+            f"  background: rgba({r},{g},{b},0.22); color: rgb({r},{g},{b});"
+            f"}}"
+        )
+
+    def _on_lang_combo(self, index: int) -> None:
+        code = self._cmb_lang.itemData(index)
+        if isinstance(code, str) and code in LANG_LABELS:
+            self._on_lang(code)
+
     def _apply_slider_style(self) -> None:
         r, g, b = self._accent.red(), self._accent.green(), self._accent.blue()
         self._sld_opacity.setStyleSheet(
@@ -704,7 +759,11 @@ class SettingsDialog(QWidget):
     def sync_from_controller(self) -> None:
         self._lang = self._ctrl._lang
         self._accent = QColor(self._ctrl._accent)
-        self._seg_lang.set_selected(self._lang)
+        idx = self._cmb_lang.findData(self._lang)
+        if idx >= 0:
+            self._cmb_lang.blockSignals(True)
+            self._cmb_lang.setCurrentIndex(idx)
+            self._cmb_lang.blockSignals(False)
         pct = int(round(max(0.10, min(1.0, self._ctrl._opacity)) * 100))
         self._sld_opacity.blockSignals(True)
         self._sld_opacity.setValue(pct)
@@ -720,8 +779,9 @@ class SettingsDialog(QWidget):
         off = self._ctrl._sync_offset
         self._btn_off_reset.setText(f"{off:+.1f}s" if abs(off) >= 0.05 else "0.0s")
 
-        for seg in (self._tab_bar, self._seg_lang, self._seg_fs, self._seg_mode):
+        for seg in (self._tab_bar, self._seg_fs, self._seg_mode):
             seg.set_accent(self._accent)
+        self._apply_combo_style()
         self._apply_slider_style()
         for sw in (self._sw_ontop, self._sw_follow, self._sw_lock, self._sw_startup):
             if sw is not None:
@@ -761,6 +821,14 @@ class SettingsDialog(QWidget):
             btn.setText(tr(L, key))
         self._lbl_license.setText(tr(L, "about_license"))
         self._lbl_disclaimer.setText(tr(L, "about_disclaimer"))
+        for idx in range(self._stack.count()):
+            pg = self._stack.widget(idx)
+            if pg is not None and pg.layout() is not None:
+                pg.layout().invalidate()
+                pg.layout().activate()
+        if self.layout() is not None:
+            self.layout().invalidate()
+            self.layout().activate()
 
     # ------------------------------------------------------------------
     # Painting & Dragging

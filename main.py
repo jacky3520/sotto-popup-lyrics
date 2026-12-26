@@ -47,7 +47,7 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
-from i18n import detect_default_language, tr
+from i18n import LANG_LABELS, detect_default_language, tr
 from lyrics_client import clear_cache, fetch_lyrics
 from settings_dialog import SettingsDialog, build_dithered_wash_image, build_soft_shadow_pixmap
 from settings_store import load_settings, save_settings
@@ -77,11 +77,35 @@ def _format_time(sec: float) -> str:
     return f"{s // 60}:{s % 60:02d}"
 
 if sys.platform == "win32":
-    FONT_FAMILIES = ["Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "PingFang TC"]
+    FONT_FAMILIES = [
+        "Segoe UI Variable Text",
+        "Segoe UI",
+        "Microsoft JhengHei UI",
+        "Microsoft YaHei UI",
+        "Yu Gothic UI",
+        "Meiryo UI",
+        "Malgun Gothic",
+    ]
 elif sys.platform == "darwin":
-    FONT_FAMILIES = ["SF Pro Display", "SF Pro Text", "Helvetica Neue", "PingFang TC", "Apple SD Gothic Neo"]
+    FONT_FAMILIES = [
+        "SF Pro Display",
+        "SF Pro Text",
+        "Helvetica Neue",
+        "PingFang TC",
+        "PingFang SC",
+        "Hiragino Sans",
+        "Apple SD Gothic Neo",
+    ]
 else:
-    FONT_FAMILIES = ["Inter", "Noto Sans", "Noto Sans CJK TC", "DejaVu Sans"]
+    FONT_FAMILIES = [
+        "Inter",
+        "Noto Sans",
+        "Noto Sans CJK TC",
+        "Noto Sans CJK SC",
+        "Noto Sans CJK JP",
+        "Noto Sans CJK KR",
+        "DejaVu Sans",
+    ]
 COMPACT_HEIGHT = 96 + SHADOW_PAD * 2
 
 
@@ -392,7 +416,7 @@ class LyricsWidget(QWidget):
         super().__init__()
         self._settings = load_settings()
         saved_lang = str(self._settings.get("language") or "")
-        self._lang = saved_lang if saved_lang in ("en", "zh-TW", "zh-CN") else detect_default_language()
+        self._lang = saved_lang if saved_lang in LANG_LABELS else detect_default_language()
         self._opacity_idx = int(self._settings.get("opacity_idx", 0)) % len(OPACITY_PRESETS)
         raw_op = self._settings.get("opacity")
         if isinstance(raw_op, (int, float)) and 10 <= raw_op <= 100:
@@ -662,7 +686,7 @@ class LyricsWidget(QWidget):
         self._act_quit.setText(tr(L, "menu_quit"))
 
     def set_language(self, lang: str) -> None:
-        if lang not in ("en", "zh-TW", "zh-CN"):
+        if lang not in LANG_LABELS:
             return
         self._lang = lang
         if not self._active:
