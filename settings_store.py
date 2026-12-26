@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
-SETTINGS_PATH = Path(__file__).parent / "settings.json"
+BASE_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+SETTINGS_PATH = BASE_DIR / "settings.json"
 
 DEFAULTS: dict[str, Any] = {
     "x": None,

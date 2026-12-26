@@ -5,12 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any, Optional
 
 import requests
 
-CACHE_DIR = Path(__file__).parent / "cache"
+BASE_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+CACHE_DIR = BASE_DIR / "cache"
 LRC_LINE_RE = re.compile(r"\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]")
 LRCLIB_HEADERS = {
     "User-Agent": "Sotto/2.0 (desktop-lyrics-widget)"
