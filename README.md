@@ -31,29 +31,14 @@ No accounts to connect. No keys to set up. No heavy window slowing you down.
 See the lines before, now, and next — scrolling smoothly as the song unfolds. Move your cursor over the card when you want playback controls, timing adjustments, transparency, or pin options.
 
 <p align="center">
-  <img src="assets/expanded-preview.png" alt="Expanded view — at rest and with controls shown on hover" width="100%" />
-</p>
-
-<p align="center">
-  <img src="assets/expanded-demo.gif" alt="Smooth scrolling lyrics in Expanded view" width="64%" />
+  <img src="assets/expanded-demo.gif" alt="Smooth scrolling lyrics in Expanded view" width="76%" />
 </p>
 
 ### Compact bar
 Double-click anywhere on the window to fold it into a sleek floating bar. Song title, artist, current line, next line, and playback controls — all in one glance.
 
 <p align="center">
-  <img src="assets/compact-demo.gif" alt="Smooth line-to-line transition in Compact bar" width="76%" />
-</p>
-
-<p align="center">
-  <img src="assets/compact-preview.png" alt="Compact bar — at rest and on hover" width="88%" />
-</p>
-
-### When a song has no lyrics
-Instrumental tracks and songs without lyrics keep things simple — just your album art, title, and artist.
-
-<p align="center">
-  <img src="assets/fallback-preview.png" alt="Clean title and artist view for songs without lyrics" width="88%" />
+  <img src="assets/compact-demo.gif" alt="Smooth line-to-line transition in Compact bar" width="84%" />
 </p>
 
 ---
