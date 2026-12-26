@@ -1,0 +1,41 @@
+"""Persistent lightweight JSON settings for Spotify Pop-up Lyrics."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+SETTINGS_PATH = Path(__file__).parent / "settings.json"
+
+DEFAULTS: dict[str, Any] = {
+    "x": None,
+    "y": None,
+    "width": 410,
+    "height": 300,
+    "compact": False,
+    "compact_width": 460,
+    "opacity_idx": 0,  # 0=0.80, 1=0.92, 2=0.62, 3=0.44
+    "on_top": True,
+    "follow_spotify": True,
+}
+
+
+def load_settings() -> dict[str, Any]:
+    data = dict(DEFAULTS)
+    if SETTINGS_PATH.exists():
+        try:
+            loaded = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data.update({k: v for k, v in loaded.items() if k in DEFAULTS})
+        except Exception:
+            pass
+    return data
+
+
+def save_settings(data: dict[str, Any]) -> None:
+    try:
+        clean = {k: data.get(k, DEFAULTS[k]) for k in DEFAULTS}
+        SETTINGS_PATH.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+    except Exception:
+        pass

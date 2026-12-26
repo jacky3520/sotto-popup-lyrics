@@ -1,0 +1,18 @@
+# Virtual environment & Python cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Personal runtime state & cached lyrics (DO NOT COMMIT)
+settings.json
+cache/
+*.log
+
+# Local backups & OS files
+backup*/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.lnk
