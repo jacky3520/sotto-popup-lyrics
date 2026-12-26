@@ -13,7 +13,7 @@ import requests
 CACHE_DIR = Path(__file__).parent / "cache"
 LRC_LINE_RE = re.compile(r"\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]")
 LRCLIB_HEADERS = {
-    "User-Agent": "SpotifyPopupLyrics/2.0 (desktop-widget)"
+    "User-Agent": "Sotto/2.0 (desktop-lyrics-widget)"
 }
 
 _SESSION = requests.Session()

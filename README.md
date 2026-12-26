@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="app_icon.png" width="80" height="80" alt="Pop-up Lyrics" />
-  <h1>Pop-up Lyrics</h1>
+  <img src="app_icon.png" width="84" height="84" alt="Sotto" />
+  <h1>Sotto</h1>
   <p>Lyrics that float softly above everything you do.</p>
-  <p><sub>For Spotify, Apple Music, and TIDAL on Windows 10 &amp; 11.</sub></p>
+  <p><sub>Named after <em>sotto voce</em> — quietly, beneath. Built for Spotify, Apple Music, and TIDAL on Windows 10 &amp; 11.</sub></p>
 </div>
 
 <br />
@@ -16,7 +16,7 @@
 ## Music, brought into view.
 
 No accounts to connect. No keys to set up. No heavy window slowing you down.  
-**Pop-up Lyrics** rests quietly on your desktop, reads the song you are playing, and paints each line in time with the music — tinted softly to match your album cover.
+**Sotto** rests quietly on your desktop, reads the song you are playing, and paints each line in time with the music — tinted softly to match your album cover.
 
 - **Light on your PC.** Designed to stay out of the way of your games, work, and battery.
 - **Looks at home everywhere.** Smooth rounded glass with no rough corners or harsh frames.
@@ -99,7 +99,7 @@ Make sure you have **Windows 10 or 11** and **[Python 3.10 or newer](https://www
 | `O` | Cycle transparency |
 
 ### Let it open with your music.
-Pop-up Lyrics can wait quietly in your taskbar tray and appear automatically whenever you open Spotify, Apple Music, or TIDAL — then tuck itself back away when you close them.
+Sotto can wait quietly in your taskbar tray and appear automatically whenever you open Spotify, Apple Music, or TIDAL — then tuck itself back away when you close them.
 
 To turn this on when your PC starts:
 1. Press `Win + R`, type `shell:startup`, and press **Enter**.
@@ -127,8 +127,8 @@ To lock the widget so clicks pass straight through *(great for games or movies)*
 
 ## Privacy & License
 
-Your listening stays on your PC. Pop-up Lyrics does not require a login, does not send analytics, and does not include any music files or lyrics databases. Lyrics are fetched on demand from [LRCLIB](https://lrclib.net/) and saved only on your own device.
+Your listening stays on your PC. Sotto does not require a login, does not send analytics, and does not include any music files or lyrics databases. Lyrics are fetched on demand from [LRCLIB](https://lrclib.net/) and saved only on your own device.
 
 Released under the [MIT License](LICENSE). Note that `PyQt6` is distributed under the GPL v3 (or a commercial license).
 
-<sub>Pop-up Lyrics is an independent project and is not affiliated with, endorsed by, or sponsored by Spotify AB, Apple Inc., or TIDAL Music AS. All trademarks belong to their respective owners.</sub>
+<sub>Sotto is an independent project and is not affiliated with, endorsed by, or sponsored by Spotify AB, Apple Inc., or TIDAL Music AS. All trademarks belong to their respective owners.</sub>

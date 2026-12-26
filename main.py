@@ -313,7 +313,7 @@ class LyricsWidget(QWidget):
         self.setWindowFlags(flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMouseTracking(True)
-        self.setWindowTitle("Spotify Pop-up Lyrics")
+        self.setWindowTitle("Sotto")
 
         # Playback state
         self._active = False
@@ -468,7 +468,7 @@ class LyricsWidget(QWidget):
 
     def _setup_tray(self) -> None:
         self._tray = QSystemTrayIcon(_make_tray_icon(self._accent), self)
-        self._tray.setToolTip("Spotify Pop-up Lyrics")
+        self._tray.setToolTip("Sotto")
 
         menu = QMenu()
         self._act_show = QAction("Show Lyrics" if self._start_hidden else "Hide Lyrics", self)
@@ -1876,7 +1876,7 @@ def main() -> None:
     follow_flag = "--follow-spotify" in sys.argv
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
-    app.setApplicationName("Spotify Pop-up Lyrics")
+    app.setApplicationName("Sotto")
 
     widget = LyricsWidget(start_hidden_until_spotify=follow_flag)
     if not follow_flag:
