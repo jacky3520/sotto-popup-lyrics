@@ -3,12 +3,13 @@
   <h1>Sotto</h1>
   <p>Lyrics that float softly above everything you do.</p>
   <p><sub>Named after <em>sotto voce</em> — quietly, beneath. Built for Spotify, Apple Music, and TIDAL on Windows 10 &amp; 11.</sub></p>
+  <p><strong>English</strong> · <a href="README.zh-TW.md">繁體中文</a></p>
 </div>
 
 <br />
 
 <p align="center">
-  <img src="assets/desktop-transparency.png" alt="Pop-up Lyrics floating smoothly over a Windows desktop" width="88%" />
+  <img src="assets/desktop-transparency.png" alt="Sotto floating smoothly over a Windows desktop" width="88%" />
 </p>
 
 <br />
@@ -45,18 +46,15 @@ Double-click anywhere on the window to fold it into a sleek floating bar. Song t
 
 ## Get started in a minute.
 
-Make sure you have **Windows 10 or 11** and **[Python 3.10 or newer](https://www.python.org/downloads/)** installed.
+Currently available on **Windows 10 & 11** *(macOS and Linux are on the roadmap)*.
 
-1. **Download this project** — click the green **Code** button above and choose **Download ZIP**, then unzip it somewhere you like (or clone it).
-2. **Install the required packages** — open **PowerShell** inside the unzipped folder and run:
+1. **Download Sotto** — click the green **Code** button above → **Download ZIP**, and unzip it anywhere.
+2. **Double-click `setup.bat`** — it sets up everything automatically and launches **Sotto** for you. *(If Python isn't installed yet, it opens the official download page; check **Add python.exe to PATH** during install.)*
+3. **Press play** — open Spotify, Apple Music, or TIDAL, and your lyrics appear right away.
 
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-   ```
+Next time, simply double-click **`run.bat`** for a silent launch with no console window.
 
-3. **Open it** — double-click **`run.bat`**.  
-   Start a song in Spotify, Apple Music, or TIDAL, and your lyrics will appear right away.
+*(Prefer no Python at all? Watch the [Releases](https://github.com/jacky3520/sotto/releases) page for standalone `Sotto.exe` builds.)*
 
 ---
 
@@ -89,9 +87,16 @@ Sotto can wait quietly in your taskbar tray and appear automatically whenever yo
 To turn this on when your PC starts:
 1. Press `Win + R`, type `shell:startup`, and press **Enter**.
 2. Right-click inside that folder → **New → Shortcut**.
-3. Set **Target** to your `.venv\Scripts\pythonw.exe` followed by `"<folder>\main.py" --follow-spotify`.
+3. Set **Target** to `".venv\Scripts\pythonw.exe" "<folder>\main.py" --follow-spotify`.
 
 To lock the widget so clicks pass straight through *(great for games or movies)*, right-click the **tray icon** and check **Click-Through Lock**. Uncheck it from the tray anytime to unlock.
+
+---
+
+## Roadmap
+
+- **One-click Windows app (`Sotto.exe`)** — automated GitHub Actions build workflow included so releases require zero setup.
+- **macOS & Linux** — Sotto currently relies on Windows' native media controls. Future ports using macOS MediaRemote / AppleScript and Linux MPRIS are welcome!
 
 ---
 
