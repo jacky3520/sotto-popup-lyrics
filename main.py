@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import colorsys
 import ctypes
+import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Optional
 
 from PyQt6.QtCore import (
@@ -213,6 +215,68 @@ def _set_click_through(hwnd: int, enabled: bool) -> None:
         user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style)
     except Exception:
         pass
+
+
+_RUN_KEY_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_RUN_VALUE_NAME = "Sotto"
+
+
+def _legacy_startup_lnk() -> Path:
+    appdata = os.environ.get("APPDATA", "")
+    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "Spotify Pop-up Lyrics.lnk"
+
+
+def _startup_command() -> str:
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}" --follow-spotify'
+    py_exe = Path(sys.executable)
+    pythonw = py_exe.with_name("pythonw.exe")
+    runner = pythonw if pythonw.exists() else py_exe
+    script = Path(__file__).resolve()
+    return f'"{runner}" "{script}" --follow-spotify'
+
+
+def _is_startup_enabled() -> bool:
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY_PATH, 0, winreg.KEY_READ) as key:
+            val, _ = winreg.QueryValueEx(key, _RUN_VALUE_NAME)
+            if val:
+                return True
+    except OSError:
+        pass
+    return _legacy_startup_lnk().exists()
+
+
+def _set_startup_enabled(enabled: bool) -> bool:
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, _RUN_KEY_PATH, 0, winreg.KEY_SET_VALUE
+        ) as key:
+            if enabled:
+                winreg.SetValueEx(key, _RUN_VALUE_NAME, 0, winreg.REG_SZ, _startup_command())
+            else:
+                try:
+                    winreg.DeleteValue(key, _RUN_VALUE_NAME)
+                except FileNotFoundError:
+                    pass
+        # Clean up legacy Startup folder shortcut when toggling so state stays single-source
+        lnk = _legacy_startup_lnk()
+        if lnk.exists():
+            try:
+                lnk.unlink()
+            except OSError:
+                pass
+        return enabled
+    except OSError:
+        return _is_startup_enabled()
 
 
 def _make_tray_icon(accent: QColor) -> QIcon:
@@ -494,6 +558,16 @@ class LyricsWidget(QWidget):
         self._act_follow.triggered.connect(self._toggle_follow_spotify)
         menu.addAction(self._act_follow)
 
+        if sys.platform == "win32":
+            self._act_startup = QAction(
+                "Start on Windows Startup",
+                self,
+                checkable=True,
+                checked=_is_startup_enabled(),
+            )
+            self._act_startup.triggered.connect(self._toggle_startup)
+            menu.addAction(self._act_startup)
+
         self._act_compact = QAction("Compact Bar Mode", self, checkable=True, checked=self._compact)
         self._act_compact.triggered.connect(self._toggle_compact)
         menu.addAction(self._act_compact)
@@ -527,6 +601,11 @@ class LyricsWidget(QWidget):
         self._follow_spotify = not self._follow_spotify
         self._act_follow.setChecked(self._follow_spotify)
         self._save_state()
+
+    def _toggle_startup(self) -> None:
+        desired = self._act_startup.isChecked()
+        actual = _set_startup_enabled(desired)
+        self._act_startup.setChecked(actual)
 
     def _toggle_visible(self) -> None:
         if self.isVisible():

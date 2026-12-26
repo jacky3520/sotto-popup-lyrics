@@ -78,10 +78,7 @@ Watching a movie or playing a game? Right-click the **Sotto icon next to the clo
 ### Open automatically with your music
 Sotto waits quietly near your clock and appears whenever you open Spotify, Apple Music, or TIDAL — then hides again when you close them.
 
-To make it start automatically when you turn on your PC:
-1. Right-click **`Sotto.exe`** and choose **Copy**.
-2. Press **`Win + R`**, type **`shell:startup`**, and press **Enter**.
-3. Right-click inside the folder that opens and choose **Paste shortcut**.
+To make it launch when you turn on your PC, right-click the **Sotto icon next to the clock** and check **Start on Windows Startup**.
 
 ### Keyboard shortcuts *(after clicking the window)*
 
