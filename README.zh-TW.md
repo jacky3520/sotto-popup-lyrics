@@ -1,116 +1,117 @@
 <div align="center">
   <img src="app_icon.png" width="84" height="84" alt="Sotto" />
   <h1>Sotto</h1>
-  <p>浮在桌面上的極簡歌詞小工具。</p>
+  <p>輕巧簡潔的桌面浮動歌詞小工具</p>
   <p><strong><a href="https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe">下載 Windows 版</a></strong></p>
-  <p><sub>僅支援 Windows 10 / 11 · 搭配 Spotify、Apple Music、TIDAL 使用</sub></p>
+  <p><sub>支援 Windows 10 / 11 · 相容 Spotify、Apple Music 與 TIDAL</sub></p>
   <p><a href="README.md">English</a> · <strong>繁體中文</strong></p>
 </div>
 
 <br />
 
 <p align="center">
-  <img src="assets/desktop-transparency.png" alt="Sotto 浮在桌面上的半透明效果" width="88%" />
+  <img src="assets/desktop-transparency.png" alt="Sotto 桌面半透明懸浮預覽" width="88%" />
 </p>
 
 <br />
 
-## 乾淨、輕巧、點開就能用。
+## 產品特色
 
-不用登入、不用設定，也不用裝任何額外程式。  
-**Sotto** 會靜靜浮在桌面上，跟著你正在播放的歌顯示同步歌詞，並自動配合專輯封面調整配色。
+無須登入帳號、免額外設定，也不需安裝其他執行環境。  
+**Sotto** 可自動偵測目前播放的曲目，即時顯示同步歌詞，並依據專輯封面套用柔和配色。
 
-- **省資源：** 不佔電腦效能，邊工作、看影片或打遊戲都不卡頓。
-- **柔和透明圓角：** 沒有黑框或方角，在 Windows 10 與 11 上都自然融入桌布。
-- **多播放器通用：** 自動跟著 **Spotify**、**Apple Music** 與 **TIDAL** 切換。
-- **即時同步：** 歌詞自動出現，聽過的歌存在本機，下次秒開。
+- **低資源佔用：** 原生介面渲染，常駐背景幾乎不消耗效能，工作、觀影或遊戲皆不受影響。
+- **自然透明圓角：** 採用真正的逐像素透明繪製，在 Windows 10 與 11 上均無方角或黑邊。
+- **跨播放器切換：** 支援 **Spotify**、**Apple Music** 與 **TIDAL**，自動追蹤正在播放的應用程式。
+- **同步歌詞快取：** 自動擷取時間軸歌詞並儲存於本機，重複播放時可即時顯示。
 
 ---
 
-## 兩種顯示方式
+## 顯示模式
 
 ### 展開模式
-前後幾句歌詞一起看，隨著歌曲平順捲動。滑鼠移過去才會出現播放、時間微調、透明度、縮小與置頂按鈕。
+同步呈現前後多句歌詞，隨旋律平滑捲動。滑鼠移至視窗上方時，會顯示播放控制、時間微調、透明度、模式切換與置頂按鈕。
 
 <p align="center">
-  <img src="assets/expanded-demo.gif" alt="展開模式的歌詞捲動動畫" width="76%" />
+  <img src="assets/expanded-demo.gif" alt="展開模式歌詞捲動示意" width="76%" />
 </p>
 
 ### 精簡條
-雙擊視窗任意地方，就能收成一條清爽的懸浮列 — 歌名、歌手、當下歌詞、下一句跟播放按鈕一眼看完。
+雙擊視窗任意位置即可切換為精簡長條，同時顯示歌名、歌手、目前歌詞、下一句預覽與播放控制按鈕。
 
 <p align="center">
-  <img src="assets/compact-demo.gif" alt="精簡條的歌詞切換動畫" width="84%" />
+  <img src="assets/compact-demo.gif" alt="精簡條歌詞切換示意" width="84%" />
 </p>
 
 ---
 
-## 怎麼安裝
+## 安裝方法
 
-> **Windows 10 / 11** *（穩定版）* · **macOS / Linux** *（[Releases 提供 Beta 測試版](https://github.com/jacky3520/sotto/releases)，Linux 需安裝 `playerctl`）*
+> **Windows 10 / 11**（穩定版） · **macOS / Linux**（[Releases 提供 Beta 測試版](https://github.com/jacky3520/sotto/releases)，Linux 需安裝 `playerctl`）
 
-1. 點這裡 [**下載 Windows 版**](https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe)，會得到一個 **`Sotto.exe`** 檔案。
-2. 把它放在任何你喜歡的位置（例如「桌面」或「文件」資料夾）。
-3. **點兩下 `Sotto.exe`** 打開。
-   - *第一次開啟時*：因為是新的獨立小工具，Windows 可能會跳出藍色「Windows 已保護您的電腦」提示，點「**其他資訊**」再點「**仍要執行**」就好。
-4. 打開 **Spotify**、**Apple Music** 或 **TIDAL** 播放音樂，歌詞就會自動出現。
+1. 點擊 [**下載 Windows 版**](https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe)，取得 **`Sotto.exe`**。
+2. 將檔案放置於任意資料夾（例如「桌面」或「文件」）。
+3. **雙擊 `Sotto.exe`** 即可啟動。
+   - *首次開啟提示：* 若 Windows 顯示「Windows 已保護您的電腦」藍色視窗，請依序點擊「**其他資訊**」→「**仍要執行**」。
+4. 開啟 **Spotify**、**Apple Music** 或 **TIDAL** 播放音樂，歌詞即會自動顯示。
 
-完全免安裝。之後如果不想用了，直接把 `Sotto.exe` 刪掉就乾淨移除了。
+本軟體為免安裝單一執行檔；如需移除，直接刪除 `Sotto.exe` 即可。
 
 ---
 
-## 怎麼操作
+## 操作說明
 
-| 想做的事 | 操作方式 |
+| 功能 | 操作方式 |
 | :--- | :--- |
-| **移動位置** | 拖曳視窗內任意地方 |
-| **調整大小** | 拖曳任意邊緣或角落 *（精簡條拖左右兩側）* |
-| **切換展開 / 精簡** | 雙擊視窗任意地方 |
-| **暫停或切歌** | 滑鼠移過去點按鈕 *（精簡條直接顯示）* |
-| **歌詞慢了或快了** | 展開模式移上去點 `-0.5` 或 `+0.5` *（點中間數字歸零）* |
-| **調整透明度** | 點半圓圖示，或按 `O` |
-| **保持在最上層** | 點圖釘圖示 |
-| **隱藏或關閉** | 點螢幕右下角（時鐘旁邊）的 Sotto 圖示 |
+| **移動視窗** | 拖曳視窗內任意空白區域 |
+| **調整尺寸** | 拖曳任意邊緣或角落（精簡條支援拖曳左右兩側） |
+| **切換展開 / 精簡** | 雙擊視窗任意位置 |
+| **播放 / 暫停 / 切歌** | 滑鼠移至視窗上方操作（精簡條常駐顯示） |
+| **微調歌詞同步** | 於展開模式點擊 `-0.5` 或 `+0.5`（點擊中央數值可歸零） |
+| **調整透明度** | 點擊半圓圖示，或按 `O` |
+| **視窗置頂** | 點擊圖釘圖示 |
+| **隱藏 / 結束程式** | 點擊工作列右下角（時鐘旁）的 Sotto 圖示 |
 
-### 讓滑鼠直接穿過去
-看影片或玩遊戲怕不小心點到？對**右下角時鐘旁的 Sotto 圖示按右鍵**，勾選 **Click-Through Lock**，滑鼠點擊就會直接穿透過去。要重新移動時，再從同一個地方取消勾選就好。
+### 滑鼠穿透模式
+觀影或遊戲期間，可對**工作列右下角的 Sotto 圖示按右鍵**，勾選 **Click-Through Lock**。啟用後滑鼠點擊將直接穿透視窗；如需重新調整位置，從同一選單取消勾選即可。
 
-### 開機自動待命
-想每次開電腦就自動準備好，打開音樂程式時歌詞跟著跳出來：
-1. 對 **`Sotto.exe`** 按右鍵 → **複製**。
-2. 按 **`Win + R`**，輸入 **`shell:startup`**，按 **Enter**。
-3. 在跳出來的資料夾空白處按右鍵 → **貼上捷徑**。
+### 開機自動啟動
+啟用後，Sotto 會常駐於工作列通知區域，於開啟音樂播放器時自動顯示，關閉後自動隱藏：
 
-### 鍵盤快捷鍵 *（點一下視窗後可用）*
+1. 對 **`Sotto.exe`** 按右鍵，選擇「**複製**」。
+2. 按下 **`Win + R`**，輸入 **`shell:startup`** 後按 **Enter**。
+3. 在開啟的資料夾空白處按右鍵，選擇「**貼上捷徑**」。
+
+### 鍵盤快捷鍵（點擊視窗後生效）
 
 | 按鍵 | 功能 |
 | :--- | :--- |
 | `Space` | 播放 / 暫停 |
-| `←` / `→` | 歌詞提前或延後 `0.5s` |
-| `R` | 重設歌詞時間 |
-| `M` | 切換展開 / 精簡 |
-| `O` | 調整透明度 |
+| `←` / `→` | 歌詞提前 / 延後 `0.5s` |
+| `R` | 重設同步時間差 |
+| `M` | 切換展開 / 精簡模式 |
+| `O` | 循環切換透明度 |
 
 ---
 
-## 隱私與授權
+## 隱私權與授權
 
-你的聽歌紀錄不會離開自己的電腦。Sotto 不用帳號、沒有追蹤分析，也不內建歌詞庫；歌詞是在播放當下向 [LRCLIB](https://lrclib.net/) 查詢，並只存在你自己的電腦裡。
+所有播放資訊均僅於本機處理。Sotto 不需帳號登入、不含任何追蹤統計，亦不內建歌詞資料庫；歌詞於播放時即時向 [LRCLIB](https://lrclib.net/) 查詢，並僅快取於個人裝置中。
 
 本專案採用 [GNU GPL v3](LICENSE) 授權。
 
 <details>
-<summary><strong>給開發者 / 從原始碼執行</strong></summary>
+<summary><strong>開發者資訊 / 從原始碼執行</strong></summary>
 
 <br />
 
-- 下載 ZIP 解壓縮後雙擊 **`setup.bat`**（會自動建立 `.venv`、安裝套件並啟動 Sotto）；之後可用 **`run.bat`** 啟動。
-- 使用原生 **PyQt6**（`WA_TranslucentBackground`）、Windows SMTC（`winsdk`）與 [LRCLIB](https://lrclib.net/) 打造。
-- 動態計時器在閒置或暫停時會完全停止，僅在動畫轉場期間跑 60 fps。
-- 透過 PyInstaller（`.github/workflows/build-windows.yml`）打包後，`settings.json` 與 `cache/` 會存在 `Sotto.exe` 旁邊。
-- 主要檔案：`main.py`、`spotify_smtc.py`、`lyrics_client.py`、`settings_store.py`。
-- 目前僅支援 Windows；macOS（MediaRemote / AppleScript）與 Linux（MPRIS）尚未實作。
+- 下載 ZIP 並解壓縮後，雙擊 **`setup.bat`** 即可自動建立 `.venv`、安裝相依套件並啟動 Sotto；後續可直接雙擊 **`run.bat`**。
+- 以原生 **PyQt6**（`WA_TranslucentBackground`）、Windows SMTC（`winsdk`）與 [LRCLIB](https://lrclib.net/) 實作。
+- 動態計時器於閒置或暫停時會完全停止，僅於動畫轉場期間以 60 fps 繪製。
+- 經 PyInstaller（`.github/workflows/build-windows.yml`）打包後，`settings.json` 與 `cache/` 會儲存於 `Sotto.exe` 同層目錄。
+- 主要程式檔案：`main.py`、`spotify_smtc.py`、`lyrics_client.py`、`settings_store.py`。
+- macOS（`osascript`）與 Linux（`playerctl` / MPRIS）後端目前處於 Beta 階段。
 
 </details>
 
-<sub>Sotto 為獨立開源專案，與 Spotify AB、Apple Inc.、TIDAL Music AS 無關。所有商標均屬原權利人所有。</sub>
+<sub>Sotto 為獨立開源專案，與 Spotify AB、Apple Inc. 及 TIDAL Music AS 無任何關聯、贊助或背書關係。所有商標均屬其各自擁有者所有。</sub>
