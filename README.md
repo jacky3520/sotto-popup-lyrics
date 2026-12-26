@@ -16,6 +16,14 @@
 <br />
 
 <p align="center">
+  <img src="assets/desktop-transparency.png" alt="Live translucent glass widget floating over desktop wallpaper" width="88%" />
+  <br />
+  <sub><em>Live capture on Windows 10 (4K) — true per-pixel alpha glass, zero corner artifacts, adaptive accent tint</em></sub>
+</p>
+
+<br />
+
+<p align="center">
   <img src="assets/expanded-preview.png" alt="Expanded Card Mode — resting and hover controls" width="100%" />
 </p>
 
