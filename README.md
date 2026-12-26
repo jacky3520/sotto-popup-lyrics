@@ -2,7 +2,7 @@
   <img src="app_icon.png" width="84" height="84" alt="Sotto" />
   <h1>Sotto</h1>
   <p>Lyrics that float softly above everything you do.</p>
-  <p><strong><a href="https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe">Download for Windows</a></strong></p>
+  <p><strong><a href="https://github.com/jacky3520/sotto-popup-lyrics/releases/latest/download/Sotto.exe">Download for Windows</a></strong></p>
   <p><sub>Windows 10 &amp; 11 only · Works with Spotify, Apple Music, and TIDAL</sub></p>
   <p><strong>English</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
@@ -47,9 +47,9 @@ Double-click anywhere on the window to fold it into a clean floating bar — son
 
 ## How to install.
 
-> **Windows 10 & 11** *(stable)* · **macOS & Linux** *([beta available in Releases](https://github.com/jacky3520/sotto/releases) — testing in progress; Linux uses `playerctl`)*
+> **Windows 10 & 11** *(stable)* · **macOS & Linux** *([beta available in Releases](https://github.com/jacky3520/sotto-popup-lyrics/releases) — testing in progress; Linux uses `playerctl`)*
 
-1. Click [**Download for Windows**](https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe) to save **`Sotto.exe`**.
+1. Click [**Download for Windows**](https://github.com/jacky3520/sotto-popup-lyrics/releases/latest/download/Sotto.exe) to save **`Sotto.exe`**.
 2. Move it wherever you like — your **Desktop** or **Documents** folder works great.
 3. **Double-click `Sotto.exe`** to open it.
    - *First time only:* Windows may show a blue *"Windows protected your PC"* box because Sotto is a new independent app. Click **More info**, then **Run anyway**.

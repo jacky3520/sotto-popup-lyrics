@@ -30,9 +30,9 @@ from PyQt6.QtWidgets import (
 from i18n import LANG_LABELS, tr
 
 SHADOW_PAD = 16
-REPO_URL = "https://github.com/jacky3520/sotto"
-RELEASES_URL = "https://github.com/jacky3520/sotto/releases"
-ISSUES_URL = "https://github.com/jacky3520/sotto/issues"
+REPO_URL = "https://github.com/jacky3520/sotto-popup-lyrics"
+RELEASES_URL = "https://github.com/jacky3520/sotto-popup-lyrics/releases"
+ISSUES_URL = "https://github.com/jacky3520/sotto-popup-lyrics/issues"
 LRCLIB_URL = "https://lrclib.net/"
 
 

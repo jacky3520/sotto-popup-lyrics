@@ -2,7 +2,7 @@
   <img src="app_icon.png" width="84" height="84" alt="Sotto" />
   <h1>Sotto</h1>
   <p>輕巧簡潔的桌面浮動歌詞小工具</p>
-  <p><strong><a href="https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe">下載 Windows 版</a></strong></p>
+  <p><strong><a href="https://github.com/jacky3520/sotto-popup-lyrics/releases/latest/download/Sotto.exe">下載 Windows 版</a></strong></p>
   <p><sub>支援 Windows 10 / 11 · 相容 Spotify、Apple Music 與 TIDAL</sub></p>
   <p><a href="README.md">English</a> · <strong>繁體中文</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
@@ -47,9 +47,9 @@
 
 ## 安裝方法
 
-> **Windows 10 / 11**（穩定版） · **macOS / Linux**（[Releases 提供 Beta 測試版](https://github.com/jacky3520/sotto/releases)，Linux 需安裝 `playerctl`）
+> **Windows 10 / 11**（穩定版） · **macOS / Linux**（[Releases 提供 Beta 測試版](https://github.com/jacky3520/sotto-popup-lyrics/releases)，Linux 需安裝 `playerctl`）
 
-1. 點擊 [**下載 Windows 版**](https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe)，取得 **`Sotto.exe`**。
+1. 點擊 [**下載 Windows 版**](https://github.com/jacky3520/sotto-popup-lyrics/releases/latest/download/Sotto.exe)，取得 **`Sotto.exe`**。
 2. 將檔案放置於任意資料夾（例如「桌面」或「文件」）。
 3. **雙擊 `Sotto.exe`** 即可啟動。
    - *首次開啟提示：* 若 Windows 顯示「Windows 已保護您的電腦」藍色視窗，請依序點擊「**其他資訊**」→「**仍要執行**」。
