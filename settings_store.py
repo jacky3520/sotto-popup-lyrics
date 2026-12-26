@@ -31,7 +31,8 @@ DEFAULTS: dict[str, Any] = {
     "height": 300,
     "compact": False,
     "compact_width": 460,
-    "opacity_idx": 0,  # 0=0.78, 1=0.90, 2=0.62, 3=0.44
+    "opacity_idx": 0,  # legacy preset index fallback: 0=0.78, 1=0.90, 2=0.62, 3=0.44
+    "opacity": None,  # custom 10..100 percentage; None falls back to opacity_idx
     "font_size_idx": 1,  # 0=small, 1=normal, 2=large
     "on_top": True,
     "follow_spotify": True,

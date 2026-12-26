@@ -49,7 +49,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 from i18n import detect_default_language, tr
 from lyrics_client import clear_cache, fetch_lyrics
-from settings_dialog import SettingsDialog
+from settings_dialog import SettingsDialog, build_dithered_wash_image, build_soft_shadow_pixmap
 from settings_store import load_settings, save_settings
 
 if sys.platform == "win32":
@@ -62,10 +62,12 @@ else:
 # ---------------------------------------------------------------------------
 # Design tokens (smoked obsidian glass + warm champagne default accent)
 # ---------------------------------------------------------------------------
-SHADOW_PAD = 22
+SHADOW_PAD = 28
 CARD_RADIUS_EXPANDED = 20.0
 CARD_RADIUS_COMPACT = 18.0
 OPACITY_PRESETS = (0.78, 0.90, 0.62, 0.44)
+MIN_OPACITY = 0.10
+MAX_OPACITY = 1.00
 FONT_SCALES = (0.88, 1.0, 1.16)
 DEFAULT_ACCENT = QColor(232, 213, 181)  # Warm champagne ivory
 
@@ -392,6 +394,11 @@ class LyricsWidget(QWidget):
         saved_lang = str(self._settings.get("language") or "")
         self._lang = saved_lang if saved_lang in ("en", "zh-TW", "zh-CN") else detect_default_language()
         self._opacity_idx = int(self._settings.get("opacity_idx", 0)) % len(OPACITY_PRESETS)
+        raw_op = self._settings.get("opacity")
+        if isinstance(raw_op, (int, float)) and 10 <= raw_op <= 100:
+            self._opacity = max(MIN_OPACITY, min(MAX_OPACITY, float(raw_op) / 100.0))
+        else:
+            self._opacity = OPACITY_PRESETS[self._opacity_idx]
         self._font_size_idx = max(0, min(len(FONT_SCALES) - 1, int(self._settings.get("font_size_idx", 1))))
         self._compact = bool(self._settings.get("compact", False))
         self._on_top = bool(self._settings.get("on_top", True))
@@ -483,11 +490,15 @@ class LyricsWidget(QWidget):
         self._resize_start_pos = QPoint()
         self._resize_start_geo = QRect()
 
-        # Reusable offscreen buffer for feathered lyrics edges
+        # Reusable offscreen buffers for feathered lyrics & seamless shadow/wash caches
         self._lyrics_buf: Optional[QPixmap] = None
         self._lyrics_buf_size = (0, 0)
         self._compact_line_buf: Optional[QPixmap] = None
         self._compact_line_buf_size = (0, 0)
+        self._shadow_cache: Optional[QPixmap] = None
+        self._shadow_cache_key: Optional[tuple[int, int, float, float]] = None
+        self._wash_cache: Optional[QImage] = None
+        self._wash_cache_key: Optional[tuple[int, int, int, int]] = None
 
         # Fonts
         self._font_title = _make_font(13.5, QFont.Weight.DemiBold)
@@ -578,6 +589,7 @@ class LyricsWidget(QWidget):
                 "compact": self._compact,
                 "compact_width": self._compact_width,
                 "opacity_idx": self._opacity_idx,
+                "opacity": int(round(self._opacity * 100)),
                 "font_size_idx": self._font_size_idx,
                 "on_top": self._on_top,
                 "follow_spotify": self._follow_spotify,
@@ -661,10 +673,22 @@ class LyricsWidget(QWidget):
         self._save_state()
         self.update()
 
+    def set_opacity(self, value: float, save: bool = True) -> None:
+        clamped = max(MIN_OPACITY, min(MAX_OPACITY, float(value)))
+        self._opacity = clamped
+        for i, preset in enumerate(OPACITY_PRESETS):
+            if abs(preset - clamped) < 0.006:
+                self._opacity_idx = i
+                break
+        if save:
+            self._save_state()
+        self.update()
+
     def set_opacity_idx(self, idx: int) -> None:
         self._opacity_idx = idx % len(OPACITY_PRESETS)
-        self._save_state()
-        self.update()
+        self.set_opacity(OPACITY_PRESETS[self._opacity_idx], save=True)
+        if self._settings_dlg is not None and self._settings_dlg.isVisible():
+            self._settings_dlg.sync_from_controller()
 
     def set_font_size_idx(self, idx: int) -> None:
         self._font_size_idx = max(0, min(len(FONT_SCALES) - 1, idx))
@@ -775,9 +799,13 @@ class LyricsWidget(QWidget):
             self._animate_hover(0.0)
 
     def _cycle_opacity(self) -> None:
-        self._opacity_idx = (self._opacity_idx + 1) % len(OPACITY_PRESETS)
-        self._save_state()
-        self.update()
+        # Advance to the next preset cleanly even if the slider is on a custom value
+        cur_pct = self._opacity
+        best = min(range(len(OPACITY_PRESETS)), key=lambda i: abs(OPACITY_PRESETS[i] - cur_pct))
+        self._opacity_idx = (best + 1) % len(OPACITY_PRESETS)
+        self.set_opacity(OPACITY_PRESETS[self._opacity_idx], save=True)
+        if self._settings_dlg is not None and self._settings_dlg.isVisible():
+            self._settings_dlg.sync_from_controller()
 
     def _reset_position(self) -> None:
         self._settings["x"] = None
@@ -920,7 +948,7 @@ class LyricsWidget(QWidget):
                 if not self.isVisible() and not self._user_hidden:
                     self.show()
                     self.raise_()
-                    self._act_show.setText("Hide Lyrics")
+                    self._act_show.setText(tr(self._lang, "menu_hide"))
             else:
                 now = time.monotonic()
                 if self._spotify_gone_since is None:
@@ -928,7 +956,7 @@ class LyricsWidget(QWidget):
                 elif (now - self._spotify_gone_since) >= 3.0:
                     if self.isVisible():
                         self.hide()
-                        self._act_show.setText("Show Lyrics")
+                        self._act_show.setText(tr(self._lang, "menu_show"))
                     # Always reset manual hide when Spotify closes so reopening pops it right back up
                     self._user_hidden = False
 
@@ -963,8 +991,8 @@ class LyricsWidget(QWidget):
         if tkey != self._track_key:
             self._track_key = tkey
             self._player = state.get("player") or "Music"
-            self._title = state.get("title") or "Unknown Track"
-            self._artist = state.get("artist") or "Unknown Artist"
+            self._title = state.get("title") or tr(self._lang, "unknown_track")
+            self._artist = state.get("artist") or tr(self._lang, "unknown_artist")
             album = state.get("album") or ""
             self._sync_offset = 0.0
             self._line_idx = -1
@@ -1214,14 +1242,22 @@ class LyricsWidget(QWidget):
         cr = self._card_rect()
         rad = self._card_radius()
 
-        # 1. True multi-layer soft black drop shadow (no colored glow)
-        for i, (expand, alpha, dy) in enumerate(
-            ((16.0, 14, 10.0), (10.0, 22, 6.0), (5.0, 34, 3.0), (1.5, 48, 1.0))
-        ):
-            sr = cr.adjusted(-expand, -expand + dy, expand, expand + dy)
-            sp = QPainterPath()
-            sp.addRoundedRect(sr, rad + expand * 0.65, rad + expand * 0.65)
-            p.fillPath(sp, QColor(0, 0, 0, alpha))
+        # 1. Seamless cached 9-slice soft Gaussian drop shadow (zero steps, zero clipping)
+        dpr = self.devicePixelRatioF()
+        sh_key = (self.width(), self.height(), round(rad, 1), round(dpr, 2))
+        if self._shadow_cache is None or self._shadow_cache_key != sh_key:
+            self._shadow_cache = build_soft_shadow_pixmap(
+                self.width(),
+                self.height(),
+                cr,
+                rad,
+                dpr,
+                blur=22.0,
+                dy=2.5,
+                max_alpha=54,
+            )
+            self._shadow_cache_key = sh_key
+        p.drawPixmap(0, 0, self._shadow_cache)
 
         # 2. Clipped card body (smoked obsidian material)
         card_path = QPainterPath()
@@ -1229,19 +1265,21 @@ class LyricsWidget(QWidget):
         p.save()
         p.setClipPath(card_path)
 
-        base_alpha = int(round(OPACITY_PRESETS[self._opacity_idx] * 255))
+        base_alpha = int(round(self._opacity * 255))
+        top_delta = int(round(8 * self._opacity))
         bg_grad = QLinearGradient(cr.topLeft(), cr.bottomLeft())
-        bg_grad.setColorAt(0.0, QColor(20, 21, 26, min(255, base_alpha + 8)))
+        bg_grad.setColorAt(0.0, QColor(20, 21, 26, min(255, base_alpha + top_delta)))
         bg_grad.setColorAt(1.0, QColor(11, 12, 15, base_alpha))
         p.fillRect(cr, bg_grad)
 
-        # Restrained material tone wash from album art (top-left only, never neon)
-        wash = QRadialGradient(cr.left() + 56, cr.top() + 38, max(cr.width() * 0.68, 220.0))
-        wcol = QColor(self._accent)
-        wcol.setAlpha(34 if self._active else 20)
-        wash.setColorAt(0.0, wcol)
-        wash.setColorAt(1.0, QColor(0, 0, 0, 0))
-        p.fillRect(cr, wash)
+        # Restrained dithered material tone wash from album art (top-left only, zero banding)
+        wash_alpha = int(round((34 if self._active else 20) * max(0.35, self._opacity)))
+        w_key = (self._accent.red(), self._accent.green(), self._accent.blue(), wash_alpha)
+        if self._wash_cache is None or self._wash_cache_key != w_key:
+            self._wash_cache = build_dithered_wash_image(self._accent, wash_alpha, size=256)
+            self._wash_cache_key = w_key
+        wash_side = max(cr.width() * 0.72, 220.0)
+        p.drawImage(QRectF(cr.left() - wash_side * 0.08, cr.top() - wash_side * 0.08, wash_side, wash_side), self._wash_cache)
 
         if self._compact:
             self._paint_compact(p, cr)
@@ -1460,7 +1498,7 @@ class LyricsWidget(QWidget):
             main_text, sub_text = self._compact_lyric_texts(self._line_idx)
             is_interlude = not main_text.strip()
         elif self._lyrics_loading:
-            main_text = "Finding synced lyrics…"
+            main_text = tr(self._lang, "finding_lyrics")
             sub_text = ""
         elif has_plain:
             plain = [ln for ln in (self._lyrics.get("plain") or []) if ln.strip()]
@@ -1468,8 +1506,8 @@ class LyricsWidget(QWidget):
             main_text = plain[idx] if plain else self._title
             sub_text = plain[idx + 1] if idx + 1 < len(plain) else ""
         else:
-            main_text = "Play music to show lyrics"
-            sub_text = "Spotify · Apple Music · TIDAL"
+            main_text = tr(self._lang, "play_prompt")
+            sub_text = tr(self._lang, "waiting_artist")
 
         y1 = cr.top() + 33.0
         h1 = 24.0

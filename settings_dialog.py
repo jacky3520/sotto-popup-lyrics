@@ -2,26 +2,30 @@
 
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from PyQt6.QtCore import QPoint, QRectF, Qt, QTimer, QUrl
+from PyQt6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, QUrl
 from PyQt6.QtGui import (
     QColor,
     QDesktopServices,
     QFont,
+    QImage,
     QLinearGradient,
     QPainter,
     QPainterPath,
     QPen,
     QPixmap,
+    QRadialGradient,
 )
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSlider,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -29,11 +33,162 @@ from PyQt6.QtWidgets import (
 
 from i18n import LANG_LABELS, tr
 
-SHADOW_PAD = 16
+SHADOW_PAD = 26
 REPO_URL = "https://github.com/jacky3520/sotto-popup-lyrics"
 RELEASES_URL = "https://github.com/jacky3520/sotto-popup-lyrics/releases"
 ISSUES_URL = "https://github.com/jacky3520/sotto-popup-lyrics/issues"
 LRCLIB_URL = "https://lrclib.net/"
+
+
+def _shadow_alpha_at(u: float, max_alpha: int) -> int:
+    """Smooth two-lobe contact + ambient shadow falloff (zero outer ring)."""
+    if u <= 0.0:
+        return max_alpha
+    if u >= 1.0:
+        return 0
+    inv = 1.0 - u
+    v = 0.34 * (inv ** 4.4) + 0.66 * (inv ** 2.15)
+    return max(0, min(255, int(round(max_alpha * v))))
+
+
+def _shadow_stops(r: float, blur: float, max_alpha: int) -> list[tuple[float, QColor]]:
+    """Build smooth gradient stops from rounded-rect tangent center to outer fade."""
+    total = r + blur
+    if total <= 0.0:
+        return [(0.0, QColor(0, 0, 0, max_alpha)), (1.0, QColor(0, 0, 0, 0))]
+    t0 = max(0.0, min(0.95, r / total))
+    stops: list[tuple[float, QColor]] = [(0.0, QColor(0, 0, 0, max_alpha))]
+    if t0 > 0.005:
+        stops.append((t0, QColor(0, 0, 0, max_alpha)))
+    steps = 16
+    for i in range(1, steps):
+        u = i / steps
+        stops.append((t0 + (1.0 - t0) * u, QColor(0, 0, 0, _shadow_alpha_at(u, max_alpha))))
+    stops.append((1.0, QColor(0, 0, 0, 0)))
+    return stops
+
+
+def build_soft_shadow_pixmap(
+    win_w: int,
+    win_h: int,
+    card_rect: QRectF,
+    radius: float,
+    dpr: float,
+    blur: float = 18.0,
+    dy: float = 6.0,
+    max_alpha: int = 62,
+) -> QPixmap:
+    """Pre-render a seamless, seam-free 9-slice soft Gaussian drop shadow.
+
+    Rendered with CompositionMode_Source into a cached pixmap (zero overlap
+    double-blending) and with the card interior punched out via DestinationOut
+    so translucent glass never darkens behind the card body.
+    """
+    px_w = max(1, int(round(win_w * dpr)))
+    px_h = max(1, int(round(win_h * dpr)))
+    pm = QPixmap(px_w, px_h)
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.GlobalColor.transparent)
+
+    p = QPainter(pm)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+
+    sr = card_rect.translated(0.0, dy)
+    r = max(1.0, min(radius, sr.width() * 0.5, sr.height() * 0.5))
+    total = r + blur
+    stops = _shadow_stops(r, blur, max_alpha)
+
+    x0, y0, x1, y1 = sr.left(), sr.top(), sr.right(), sr.bottom()
+    lx, rx = x0 + r, x1 - r
+    ty, by = y0 + r, y1 - r
+
+    # 1. Four corners (radial SDF from each rounded corner center)
+    corners = (
+        (QPointF(lx, ty), QRectF(x0 - blur, y0 - blur, total, total)),
+        (QPointF(rx, ty), QRectF(rx, y0 - blur, total, total)),
+        (QPointF(lx, by), QRectF(x0 - blur, by, total, total)),
+        (QPointF(rx, by), QRectF(rx, by, total, total)),
+    )
+    for center, rect in corners:
+        rg = QRadialGradient(center, total)
+        rg.setStops(stops)
+        p.fillRect(rect, rg)
+
+    # 2. Four straight edges (exact tangent-to-tangent spans, zero corner overlap)
+    if rx > lx:
+        gt = QLinearGradient(0.0, ty, 0.0, y0 - blur)
+        gt.setStops(stops)
+        p.fillRect(QRectF(lx, y0 - blur, rx - lx, total), gt)
+
+        gb = QLinearGradient(0.0, by, 0.0, y1 + blur)
+        gb.setStops(stops)
+        p.fillRect(QRectF(lx, by, rx - lx, total), gb)
+
+    if by > ty:
+        gl = QLinearGradient(lx, 0.0, x0 - blur, 0.0)
+        gl.setStops(stops)
+        p.fillRect(QRectF(x0 - blur, ty, total, by - ty), gl)
+
+        gr = QLinearGradient(rx, 0.0, x1 + blur, 0.0)
+        gr.setStops(stops)
+        p.fillRect(QRectF(rx, ty, total, by - ty), gr)
+
+    # 3. Inner solid core (covered when card punches out, keeps shifted top seamless)
+    if rx > lx and by > ty:
+        p.fillRect(QRectF(lx, ty, rx - lx, by - ty), QColor(0, 0, 0, max_alpha))
+
+    # 4. Punch out the actual card silhouette cleanly so even 10% glass stays pure
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationOut)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    card_path = QPainterPath()
+    card_path.addRoundedRect(card_rect, radius, radius)
+    p.fillPath(card_path, QColor(0, 0, 0, 255))
+    p.end()
+    return pm
+
+
+def build_dithered_wash_image(color: QColor, max_alpha: int, size: int = 256) -> QImage:
+    """Create a smooth radial wash QImage with fine per-pixel noise dithering (no rings or blocks)."""
+    img = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)
+    cr, cg, cb = color.red(), color.green(), color.blue()
+    cx, cy = size * 0.16, size * 0.18
+    inv_r = 1.0 / (size * 0.86)
+    bits = img.bits()
+    bits.setsize(size * size * 4)
+    buf = bytearray(size * size * 4)
+    idx = 0
+    for y in range(size):
+        dy = (y - cy) * inv_r
+        dy2 = dy * dy
+        yh = (y * 668265263) & 0xFFFFFFFF
+        for x in range(size):
+            dx = (x - cx) * inv_r
+            d = math.sqrt(dx * dx + dy2)
+            if d >= 1.0:
+                a = 0
+            else:
+                inv = 1.0 - d
+                raw = max_alpha * (inv * inv)
+                # Fine deterministic white-noise dither in [-0.5, 0.5)
+                h = ((x * 374761393) ^ yh) & 0xFFFFFFFF
+                h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+                noise = ((h ^ (h >> 16)) & 0xFF) / 256.0 - 0.5
+                a = int(raw + noise + 0.5)
+                if a < 0:
+                    a = 0
+                elif a > 255:
+                    a = 255
+            if a:
+                # Premultiplied BGRA (little-endian ARGB32_Premultiplied)
+                buf[idx] = (cb * a + 127) // 255
+                buf[idx + 1] = (cg * a + 127) // 255
+                buf[idx + 2] = (cr * a + 127) // 255
+                buf[idx + 3] = a
+            idx += 4
+    bits[:] = buf
+    return img
 
 
 def _resolve_asset(name: str) -> Path:
@@ -158,6 +313,11 @@ class SettingsDialog(QWidget):
         self._accent = QColor(controller._accent)
         self._dragging = False
         self._drag_offset = QPoint()
+        self._shadow_cache: QPixmap | None = None
+        self._shadow_cache_key: tuple[int, int, float] | None = None
+        self._opacity_save_timer = QTimer(self)
+        self._opacity_save_timer.setSingleShot(True)
+        self._opacity_save_timer.timeout.connect(self._flush_opacity_save)
 
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -258,19 +418,28 @@ class SettingsDialog(QWidget):
         r_lang.addWidget(self._seg_lang)
         v.addLayout(r_lang)
 
-        # Opacity
+        # Opacity slider (smooth 10%–100% live adjustment)
         r_op = QHBoxLayout()
+        r_op.setSpacing(10)
         self._lbl_opacity = self._row_label()
         r_op.addWidget(self._lbl_opacity)
         r_op.addStretch(1)
-        self._seg_opacity = SegmentedControl(
-            [(0, "78%"), (1, "90%"), (2, "62%"), (3, "44%")],
-            self._ctrl._opacity_idx,
-            self._on_opacity,
-            self._accent,
-        )
-        r_op.addWidget(self._seg_opacity)
+        self._sld_opacity = QSlider(Qt.Orientation.Horizontal)
+        self._sld_opacity.setRange(10, 100)
+        self._sld_opacity.setSingleStep(1)
+        self._sld_opacity.setPageStep(5)
+        self._sld_opacity.setFixedWidth(156)
+        self._sld_opacity.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._sld_opacity.valueChanged.connect(self._on_opacity_slider)
+        self._sld_opacity.sliderReleased.connect(self._flush_opacity_save)
+        r_op.addWidget(self._sld_opacity)
+        self._lbl_opacity_val = QLabel("78%")
+        self._lbl_opacity_val.setFixedWidth(36)
+        self._lbl_opacity_val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._lbl_opacity_val.setStyleSheet("color: rgba(246,244,240,0.78); font-size: 11.5px; font-weight: 600;")
+        r_op.addWidget(self._lbl_opacity_val)
         v.addLayout(r_op)
+        self._apply_slider_style()
 
         # Font size
         r_fs = QHBoxLayout()
@@ -465,8 +634,35 @@ class SettingsDialog(QWidget):
         self._ctrl.set_language(lang)
         self.retranslate()
 
-    def _on_opacity(self, idx: int) -> None:
-        self._ctrl.set_opacity_idx(idx)
+    def _apply_slider_style(self) -> None:
+        r, g, b = self._accent.red(), self._accent.green(), self._accent.blue()
+        self._sld_opacity.setStyleSheet(
+            "QSlider::groove:horizontal {"
+            "  height: 4px; background: rgba(255,255,255,0.14); border-radius: 2px;"
+            "}"
+            f"QSlider::sub-page:horizontal {{"
+            f"  height: 4px; background: rgb({r},{g},{b}); border-radius: 2px;"
+            f"}}"
+            "QSlider::add-page:horizontal {"
+            "  height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px;"
+            "}"
+            "QSlider::handle:horizontal {"
+            "  background: #F6F4F0; border: 1px solid rgba(0,0,0,0.35);"
+            "  width: 14px; height: 14px; margin: -5px 0; border-radius: 7px;"
+            "}"
+            "QSlider::handle:horizontal:hover {"
+            "  background: #FFFFFF; width: 16px; height: 16px; margin: -6px 0; border-radius: 8px;"
+            "}"
+        )
+
+    def _on_opacity_slider(self, val: int) -> None:
+        self._lbl_opacity_val.setText(f"{val}%")
+        self._ctrl.set_opacity(val / 100.0, save=False)
+        self._opacity_save_timer.start(180)
+
+    def _flush_opacity_save(self) -> None:
+        self._opacity_save_timer.stop()
+        self._ctrl.set_opacity(self._sld_opacity.value() / 100.0, save=True)
 
     def _on_font_size(self, idx: int) -> None:
         self._ctrl.set_font_size_idx(idx)
@@ -509,7 +705,11 @@ class SettingsDialog(QWidget):
         self._lang = self._ctrl._lang
         self._accent = QColor(self._ctrl._accent)
         self._seg_lang.set_selected(self._lang)
-        self._seg_opacity.set_selected(self._ctrl._opacity_idx)
+        pct = int(round(max(0.10, min(1.0, self._ctrl._opacity)) * 100))
+        self._sld_opacity.blockSignals(True)
+        self._sld_opacity.setValue(pct)
+        self._sld_opacity.blockSignals(False)
+        self._lbl_opacity_val.setText(f"{pct}%")
         self._seg_fs.set_selected(self._ctrl._font_size_idx)
         self._seg_mode.set_selected(self._ctrl._compact)
         self._sw_ontop.setChecked(self._ctrl._on_top)
@@ -520,8 +720,9 @@ class SettingsDialog(QWidget):
         off = self._ctrl._sync_offset
         self._btn_off_reset.setText(f"{off:+.1f}s" if abs(off) >= 0.05 else "0.0s")
 
-        for seg in (self._tab_bar, self._seg_lang, self._seg_opacity, self._seg_fs, self._seg_mode):
+        for seg in (self._tab_bar, self._seg_lang, self._seg_fs, self._seg_mode):
             seg.set_accent(self._accent)
+        self._apply_slider_style()
         for sw in (self._sw_ontop, self._sw_follow, self._sw_lock, self._sw_startup):
             if sw is not None:
                 sw.set_accent(self._accent)
@@ -569,12 +770,14 @@ class SettingsDialog(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         cr = QRectF(SHADOW_PAD, SHADOW_PAD, self.width() - SHADOW_PAD * 2, self.height() - SHADOW_PAD * 2)
         rad = 20.0
-
-        for expand, alpha, dy in ((12.0, 18, 8.0), (6.0, 28, 4.0), (2.0, 42, 1.5)):
-            sr = cr.adjusted(-expand, -expand + dy, expand, expand + dy)
-            sp = QPainterPath()
-            sp.addRoundedRect(sr, rad + expand * 0.6, rad + expand * 0.6)
-            p.fillPath(sp, QColor(0, 0, 0, alpha))
+        dpr = self.devicePixelRatioF()
+        key = (self.width(), self.height(), round(dpr, 2))
+        if self._shadow_cache is None or self._shadow_cache_key != key:
+            self._shadow_cache = build_soft_shadow_pixmap(
+                self.width(), self.height(), cr, rad, dpr, blur=21.0, dy=2.5, max_alpha=54
+            )
+            self._shadow_cache_key = key
+        p.drawPixmap(0, 0, self._shadow_cache)
 
         grad = QLinearGradient(cr.topLeft(), cr.bottomLeft())
         grad.setColorAt(0.0, QColor(22, 23, 29, 246))
