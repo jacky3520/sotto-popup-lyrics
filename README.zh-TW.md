@@ -48,9 +48,9 @@
 
 目前支援 **Windows 10 / 11**（macOS 與 Linux 之後再規劃）。
 
-### 方式一：直接下載執行檔（推薦，不用裝 Python）
-1. 到 [**Releases**](https://github.com/jacky3520/sotto/releases) 下載 **`Sotto.exe`**。
-2. 點兩下打開，播放音樂就會出現歌詞。
+### 方式一：免安裝版（推薦，不用裝 Python）
+1. 直接下載 [**`Sotto.exe`**](https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe)。
+2. 點兩下打開，播放音樂就會出現歌詞。*（不用了直接刪掉檔案就好。）*
 
 *（因為沒有花錢買數位簽章，Windows 第一次可能會跳出 SmartScreen 警告，點「**其他資訊 → 仍要執行**」即可。）*
 

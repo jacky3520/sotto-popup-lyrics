@@ -48,9 +48,9 @@ Double-click anywhere to fold it into a sleek floating bar — song title, artis
 
 Available on **Windows 10 & 11** *(macOS and Linux are on the roadmap)*.
 
-### Option 1: Standalone app *(recommended — no Python needed)*
-1. Go to [**Releases**](https://github.com/jacky3520/sotto/releases) and download **`Sotto.exe`**.
-2. Double-click it and press play in Spotify, Apple Music, or TIDAL.
+### Option 1: Portable app *(recommended — no install, no Python)*
+1. Download [**`Sotto.exe`**](https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe).
+2. Double-click it and press play in Spotify, Apple Music, or TIDAL. *(To remove it later, just delete the file.)*
 
 *(Because `Sotto.exe` isn't code-signed, Windows SmartScreen may ask once — click **More info → Run anyway**.)*
 
