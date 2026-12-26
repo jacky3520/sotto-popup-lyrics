@@ -19,6 +19,10 @@
   <img src="assets/expanded-preview.png" alt="Expanded Card Mode — resting and hover controls" width="100%" />
 </p>
 
+<p align="center">
+  <img src="assets/expanded-demo.gif" alt="Expanded Card Mode — smooth synced lyrics scrolling animation" width="66%" />
+</p>
+
 ---
 
 ## Why Pop-up Lyrics?
@@ -42,6 +46,10 @@ Full multi-line synced lyrics with expo-out smooth scrolling, feathered top/bott
 
 ### All-in-One Compact Bar Mode
 Double-click anywhere on the widget (or click the compact icon) to switch into a sleek `96px` floating bar with **song name, artist, active lyric, next-line preview, and always-visible playback controls**.
+
+<p align="center">
+  <img src="assets/compact-demo.gif" alt="Compact Bar Mode — smooth crossfade lyric transition" width="78%" />
+</p>
 
 <p align="center">
   <img src="assets/compact-preview.png" alt="Compact Bar Mode — resting and hover states" width="88%" />
@@ -167,5 +175,5 @@ Spotify / Apple Music / TIDAL
 ## License & Legal Notes
 
 - **Source License**: [MIT License](LICENSE). Note that `PyQt6` is distributed by Riverbank Computing under the **GPL v3** (or a commercial license); if you redistribute compiled binaries bundling PyQt6, review PyQt6's licensing terms.
-- **Lyrics & Privacy**: This repository **does not bundle any copyrighted lyrics, album artwork, or user data**. Lyrics are fetched on demand directly from [LRCLIB](https://lrclib.net/) to your local machine and cached in `cache/` (excluded via `.gitignore`). All showcase screenshots above use original procedural artwork and original sample lines.
+- **Lyrics & Privacy**: This repository **does not bundle any copyrighted lyrics databases, audio files, or personal user data**. Lyrics are fetched on demand directly from [LRCLIB](https://lrclib.net/) to your local machine and cached in `cache/` (excluded via `.gitignore`).
 - **Disclaimer**: This is an independent community project and is **not affiliated with, endorsed by, or sponsored by Spotify AB, Apple Inc., or TIDAL Music AS**. All trademarks belong to their respective owners.
