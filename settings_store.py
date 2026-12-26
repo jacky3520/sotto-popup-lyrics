@@ -31,9 +31,11 @@ DEFAULTS: dict[str, Any] = {
     "height": 300,
     "compact": False,
     "compact_width": 460,
-    "opacity_idx": 0,  # 0=0.80, 1=0.92, 2=0.62, 3=0.44
+    "opacity_idx": 0,  # 0=0.78, 1=0.90, 2=0.62, 3=0.44
+    "font_size_idx": 1,  # 0=small, 1=normal, 2=large
     "on_top": True,
     "follow_spotify": True,
+    "language": "",  # "" = auto-detect on first run
 }
 
 

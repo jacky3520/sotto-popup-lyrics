@@ -171,5 +171,12 @@ class LinuxPlayer:
         _run_playerctl(["-p", self._active_id, cmd])
         return True
 
+    def seek(self, position_sec: float) -> bool:
+        if not self._has_playerctl or not self._active_id:
+            return False
+        pos = max(0.0, float(position_sec))
+        _run_playerctl(["-p", self._active_id, "position", f"{pos:.2f}"])
+        return True
+
     def close(self) -> None:
         pass

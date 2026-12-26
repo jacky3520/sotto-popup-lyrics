@@ -4,7 +4,7 @@
   <p>Lyrics that float softly above everything you do.</p>
   <p><strong><a href="https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe">Download for Windows</a></strong></p>
   <p><sub>Windows 10 &amp; 11 only · Works with Spotify, Apple Music, and TIDAL</sub></p>
-  <p><strong>English</strong> · <a href="README.zh-TW.md">繁體中文</a></p>
+  <p><strong>English</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 <br />
@@ -66,8 +66,11 @@ There is no installer and nothing extra to download. When you no longer want Sot
 | **Move it** | Drag anywhere inside the window |
 | **Resize it** | Drag any edge or corner *(left or right edge in Compact bar)* |
 | **Switch Expanded / Compact** | Double-click anywhere inside the window |
+| **Jump to any moment** | Click or drag the bottom progress bar, or click any lyric line in Expanded view |
+| **Browse lyrics** | Scroll with the mouse wheel in Expanded view |
 | **Pause or skip songs** | Move your mouse over it *(always visible in Compact bar)* |
 | **Fix slightly early / late lyrics** | Hover in Expanded view and click `-0.5` or `+0.5` *(click the middle number to reset)* |
+| **Settings, Language & About** | Click the gear icon, or open from the taskbar icon |
 | **Adjust see-through level** | Click the half-circle icon, or press `O` |
 | **Keep above other windows** | Click the pin icon |
 | **Hide or quit** | Click the Sotto icon in the bottom-right taskbar corner *(next to the clock)* |

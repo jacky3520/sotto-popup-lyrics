@@ -135,6 +135,20 @@ def _pick_best(candidates: list[dict[str, Any]], title: str, artist: str, durati
     return best
 
 
+def clear_cache() -> int:
+    """Remove cached lyrics files from memory and disk."""
+    _MEM_CACHE.clear()
+    removed = 0
+    if CACHE_DIR.exists():
+        for p in CACHE_DIR.glob("*.json"):
+            try:
+                p.unlink()
+                removed += 1
+            except OSError:
+                pass
+    return removed
+
+
 def fetch_lyrics(
     title: str,
     artist: str,

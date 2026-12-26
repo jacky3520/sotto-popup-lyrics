@@ -222,5 +222,11 @@ class MacOSPlayer:
         _run_osa(f'tell application "{app}" to {cmd}')
         return True
 
+    def seek(self, position_sec: float) -> bool:
+        app = "Music" if self._active_player == "Apple Music" else "Spotify"
+        pos = max(0.0, float(position_sec))
+        _run_osa(f'tell application "{app}" to set player position to {pos:.2f}')
+        return True
+
     def close(self) -> None:
         pass

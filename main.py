@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import colorsys
 import ctypes
+import math
 import os
 import sys
 import time
@@ -46,7 +47,9 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
-from lyrics_client import fetch_lyrics
+from i18n import detect_default_language, tr
+from lyrics_client import clear_cache, fetch_lyrics
+from settings_dialog import SettingsDialog
 from settings_store import load_settings, save_settings
 
 if sys.platform == "win32":
@@ -63,7 +66,13 @@ SHADOW_PAD = 22
 CARD_RADIUS_EXPANDED = 20.0
 CARD_RADIUS_COMPACT = 18.0
 OPACITY_PRESETS = (0.78, 0.90, 0.62, 0.44)
+FONT_SCALES = (0.88, 1.0, 1.16)
 DEFAULT_ACCENT = QColor(232, 213, 181)  # Warm champagne ivory
+
+
+def _format_time(sec: float) -> str:
+    s = max(0, int(round(sec)))
+    return f"{s // 60}:{s % 60:02d}"
 
 if sys.platform == "win32":
     FONT_FAMILIES = ["Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "PingFang TC"]
@@ -307,11 +316,15 @@ class SMTCWorker(QThread):
         super().__init__()
         self._running = True
         self._pending_action: Optional[str] = None
+        self._pending_seek: Optional[float] = None
         self._is_active = False
         self._is_playing = False
 
     def request_action(self, action: str) -> None:
         self._pending_action = action
+
+    def request_seek(self, position_sec: float) -> None:
+        self._pending_seek = max(0.0, float(position_sec))
 
     def stop(self) -> None:
         self._running = False
@@ -320,6 +333,12 @@ class SMTCWorker(QThread):
         smtc = MediaBackend()
         try:
             while self._running:
+                if self._pending_seek is not None:
+                    pos = self._pending_seek
+                    self._pending_seek = None
+                    smtc.seek(pos)
+                    time.sleep(0.08)
+
                 if self._pending_action:
                     act = self._pending_action
                     self._pending_action = None
@@ -342,7 +361,7 @@ class SMTCWorker(QThread):
 
                 steps = max(1, sleep_ms // 60)
                 for _ in range(steps):
-                    if not self._running or self._pending_action:
+                    if not self._running or self._pending_action or self._pending_seek is not None:
                         break
                     time.sleep(0.06)
         finally:
@@ -370,7 +389,10 @@ class LyricsWidget(QWidget):
     def __init__(self, start_hidden_until_spotify: bool = False) -> None:
         super().__init__()
         self._settings = load_settings()
+        saved_lang = str(self._settings.get("language") or "")
+        self._lang = saved_lang if saved_lang in ("en", "zh-TW", "zh-CN") else detect_default_language()
         self._opacity_idx = int(self._settings.get("opacity_idx", 0)) % len(OPACITY_PRESETS)
+        self._font_size_idx = max(0, min(len(FONT_SCALES) - 1, int(self._settings.get("font_size_idx", 1))))
         self._compact = bool(self._settings.get("compact", False))
         self._on_top = bool(self._settings.get("on_top", True))
         self._follow_spotify = bool(self._settings.get("follow_spotify", True))
@@ -378,6 +400,7 @@ class LyricsWidget(QWidget):
         self._user_hidden = False
         self._spotify_gone_since: Optional[float] = None
         self._click_through = False
+        self._settings_dlg: Optional[SettingsDialog] = None
         self._expanded_size = (
             max(340, int(self._settings.get("width", 410))),
             max(200, int(self._settings.get("height", 300))),
@@ -397,8 +420,8 @@ class LyricsWidget(QWidget):
         self._is_playing = False
         self._player = "Music"
         self._track_key: Optional[str] = None
-        self._title = "Waiting for music"
-        self._artist = "Spotify · Apple Music · TIDAL"
+        self._title = tr(self._lang, "waiting_title")
+        self._artist = tr(self._lang, "waiting_artist")
         self._duration = 0.0
         self._base_pos = 0.0
         self._base_mono = time.monotonic()
@@ -444,6 +467,17 @@ class LyricsWidget(QWidget):
         # Interaction state
         self._dragging = False
         self._resizing = False
+        self._seeking = False
+        self._hover_progress = False
+        self._hover_progress_x = 0.0
+        self._hover_lyric_idx = -1
+        self._manual_scroll_until = 0.0
+        self._tooltip_text = ""
+        self._tooltip_anchor = QPointF()
+        self._tooltip_visible = False
+        self._tooltip_timer = QTimer(self)
+        self._tooltip_timer.setSingleShot(True)
+        self._tooltip_timer.timeout.connect(self._show_tooltip_now)
         self._resize_edges: tuple[bool, bool, bool, bool] = (False, False, False, False)
         self._drag_offset = QPoint()
         self._resize_start_pos = QPoint()
@@ -458,11 +492,10 @@ class LyricsWidget(QWidget):
         # Fonts
         self._font_title = _make_font(13.5, QFont.Weight.DemiBold)
         self._font_artist = _make_font(11.5, QFont.Weight.Normal)
-        self._font_lyric_active = _make_font(18.5, QFont.Weight.Bold)
-        self._font_lyric_near = _make_font(14.5, QFont.Weight.Medium)
-        self._font_lyric_far = _make_font(13.5, QFont.Weight.Normal)
-        self._font_lyric_compact = _make_font(15.5, QFont.Weight.DemiBold)
-        self._font_compact_next = _make_font(12.5, QFont.Weight.Normal)
+        self._font_meta_sm = _make_font(10.5, QFont.Weight.Medium)
+        self._font_status = _make_font(13.0, QFont.Weight.Normal)
+        self._font_tooltip = _make_font(11.0, QFont.Weight.Medium)
+        self._rebuild_lyric_fonts()
         self._font_meta_sm = _make_font(10.5, QFont.Weight.Medium)
         self._font_status = _make_font(13.0, QFont.Weight.Normal)
 
@@ -527,6 +560,14 @@ class LyricsWidget(QWidget):
         y = geo.bottom() - self.height() - 44
         self.move(x, y)
 
+    def _rebuild_lyric_fonts(self) -> None:
+        s = FONT_SCALES[self._font_size_idx]
+        self._font_lyric_active = _make_font(18.5 * s, QFont.Weight.Bold)
+        self._font_lyric_near = _make_font(14.5 * s, QFont.Weight.Medium)
+        self._font_lyric_far = _make_font(13.5 * s, QFont.Weight.Normal)
+        self._font_lyric_compact = _make_font(15.5 * s, QFont.Weight.DemiBold)
+        self._font_compact_next = _make_font(12.5 * s, QFont.Weight.Normal)
+
     def _save_state(self) -> None:
         self._settings.update(
             {
@@ -537,8 +578,10 @@ class LyricsWidget(QWidget):
                 "compact": self._compact,
                 "compact_width": self._compact_width,
                 "opacity_idx": self._opacity_idx,
+                "font_size_idx": self._font_size_idx,
                 "on_top": self._on_top,
                 "follow_spotify": self._follow_spotify,
+                "language": self._lang,
             }
         )
         save_settings(self._settings)
@@ -548,50 +591,115 @@ class LyricsWidget(QWidget):
         self._tray.setToolTip("Sotto")
 
         menu = QMenu()
-        self._act_show = QAction("Show Lyrics" if self._start_hidden else "Hide Lyrics", self)
+        self._act_show = QAction("", self)
         self._act_show.triggered.connect(self._toggle_visible)
         menu.addAction(self._act_show)
 
-        self._act_follow = QAction(
-            "Auto Show/Hide with Player", self, checkable=True, checked=self._follow_spotify
-        )
+        self._act_follow = QAction("", self, checkable=True, checked=self._follow_spotify)
         self._act_follow.triggered.connect(self._toggle_follow_spotify)
         menu.addAction(self._act_follow)
 
+        self._act_startup: Optional[QAction] = None
         if sys.platform == "win32":
-            self._act_startup = QAction(
-                "Start on Windows Startup",
-                self,
-                checkable=True,
-                checked=_is_startup_enabled(),
-            )
+            self._act_startup = QAction("", self, checkable=True, checked=_is_startup_enabled())
             self._act_startup.triggered.connect(self._toggle_startup)
             menu.addAction(self._act_startup)
 
-        self._act_compact = QAction("Compact Bar Mode", self, checkable=True, checked=self._compact)
+        self._act_compact = QAction("", self, checkable=True, checked=self._compact)
         self._act_compact.triggered.connect(self._toggle_compact)
         menu.addAction(self._act_compact)
 
-        self._act_ontop = QAction("Always on Top", self, checkable=True, checked=self._on_top)
+        self._act_ontop = QAction("", self, checkable=True, checked=self._on_top)
         self._act_ontop.triggered.connect(self._toggle_on_top)
         menu.addAction(self._act_ontop)
 
-        self._act_lock = QAction("Click-Through Lock", self, checkable=True, checked=False)
+        self._act_lock = QAction("", self, checkable=True, checked=False)
         self._act_lock.triggered.connect(self._toggle_click_through)
         menu.addAction(self._act_lock)
 
         menu.addSeparator()
-        act_reset = QAction("Reset Position", self)
-        act_reset.triggered.connect(self._reset_position)
-        menu.addAction(act_reset)
+        self._act_settings = QAction("", self)
+        self._act_settings.triggered.connect(self.open_settings)
+        menu.addAction(self._act_settings)
 
-        act_quit = QAction("Quit (Stop Watching)", self)
-        act_quit.triggered.connect(self._quit_app)
-        menu.addAction(act_quit)
+        self._act_reset = QAction("", self)
+        self._act_reset.triggered.connect(self._reset_position)
+        menu.addAction(self._act_reset)
 
+        self._act_quit = QAction("", self)
+        self._act_quit.triggered.connect(self._quit_app)
+        menu.addAction(self._act_quit)
+
+        self._retranslate_tray()
         self._tray.setContextMenu(menu)
         self._tray.activated.connect(self._on_tray_activated)
         self._tray.show()
+
+    def _retranslate_tray(self) -> None:
+        L = self._lang
+        show_key = "menu_hide" if self.isVisible() else "menu_show"
+        self._act_show.setText(tr(L, show_key))
+        self._act_follow.setText(tr(L, "menu_follow"))
+        if self._act_startup is not None:
+            self._act_startup.setText(tr(L, "menu_startup"))
+        self._act_compact.setText(tr(L, "menu_compact"))
+        self._act_ontop.setText(tr(L, "menu_ontop"))
+        self._act_lock.setText(tr(L, "menu_lock"))
+        self._act_settings.setText(tr(L, "menu_settings"))
+        self._act_reset.setText(tr(L, "menu_reset_pos"))
+        self._act_quit.setText(tr(L, "menu_quit"))
+
+    def set_language(self, lang: str) -> None:
+        if lang not in ("en", "zh-TW", "zh-CN"):
+            return
+        self._lang = lang
+        if not self._active:
+            self._title = tr(lang, "waiting_title")
+            self._artist = tr(lang, "waiting_artist")
+        self._retranslate_tray()
+        self._update_button_layout()
+        self._save_state()
+        self.update()
+
+    def set_opacity_idx(self, idx: int) -> None:
+        self._opacity_idx = idx % len(OPACITY_PRESETS)
+        self._save_state()
+        self.update()
+
+    def set_font_size_idx(self, idx: int) -> None:
+        self._font_size_idx = max(0, min(len(FONT_SCALES) - 1, idx))
+        self._rebuild_lyric_fonts()
+        self._recompute_scroll_target(immediate=True)
+        self._save_state()
+        self.update()
+
+    def _is_startup_checked(self) -> bool:
+        return _is_startup_enabled()
+
+    def _set_startup_from_dialog(self, enabled: bool) -> None:
+        actual = _set_startup_enabled(enabled)
+        if self._act_startup is not None:
+            self._act_startup.setChecked(actual)
+
+    def open_settings(self) -> None:
+        if self._settings_dlg is None:
+            self._settings_dlg = SettingsDialog(self)
+        else:
+            self._settings_dlg.sync_from_controller()
+        # Center near the lyrics card while keeping on screen
+        screen = QGuiApplication.primaryScreen()
+        geo = screen.availableGeometry() if screen else QRect(0, 0, 1920, 1080)
+        dx = self.x() + (self.width() - self._settings_dlg.width()) // 2
+        dy = self.y() + (self.height() - self._settings_dlg.height()) // 2
+        dx = max(geo.left() + 8, min(geo.right() - self._settings_dlg.width() - 8, dx))
+        dy = max(geo.top() + 8, min(geo.bottom() - self._settings_dlg.height() - 8, dy))
+        self._settings_dlg.move(dx, dy)
+        self._settings_dlg.show()
+        self._settings_dlg.raise_()
+        self._settings_dlg.activateWindow()
+
+    def clear_lyrics_cache(self) -> int:
+        return clear_cache()
 
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.Trigger:
@@ -611,13 +719,13 @@ class LyricsWidget(QWidget):
         if self.isVisible():
             self._user_hidden = True
             self.hide()
-            self._act_show.setText("Show Lyrics")
+            self._act_show.setText(tr(self._lang, "menu_show"))
             self._stop_tick()
         else:
             self._user_hidden = False
             self.show()
             self.raise_()
-            self._act_show.setText("Hide Lyrics")
+            self._act_show.setText(tr(self._lang, "menu_hide"))
             self._ensure_tick()
 
     def _toggle_compact(self) -> None:
@@ -683,6 +791,8 @@ class LyricsWidget(QWidget):
 
     def _quit_app(self) -> None:
         self._save_state()
+        if self._settings_dlg is not None:
+            self._settings_dlg.close()
         self._stop_tick()
         self._worker.stop()
         self._worker.wait(1200)
@@ -703,14 +813,16 @@ class LyricsWidget(QWidget):
         gap = 3.0
 
         # Top-right window controls
+        L = self._lang
+        pin_tip = tr(L, "tip_pin_on" if self._on_top else "tip_pin_off")
+        close_tip = tr(L, "tip_close_hide" if self._follow_spotify else "tip_close_quit")
         if self._compact:
-            # Keep playback buttons rock-steady (always visible) on lower-right,
-            # and window controls smoothly fade in above them on hover.
             win_ids = [
-                ("opacity", "Transparency"),
-                ("compact", "Expand mode"),
-                ("pin", "Always on top"),
-                ("close", "Quit"),
+                ("opacity", tr(L, "tip_opacity")),
+                ("compact", tr(L, "tip_expand")),
+                ("pin", pin_tip),
+                ("settings", tr(L, "tip_settings")),
+                ("close", close_tip),
             ]
             wx_start = cr.right() - 14.0 - (len(win_ids) * btn_s + (len(win_ids) - 1) * gap)
             wy = cr.top() + 10.0
@@ -728,9 +840,9 @@ class LyricsWidget(QWidget):
                 wx += btn_s + gap
 
             pb_ids = [
-                ("prev", "Previous"),
-                ("play", "Play / Pause"),
-                ("next", "Next"),
+                ("prev", tr(L, "tip_prev")),
+                ("play", tr(L, "tip_play")),
+                ("next", tr(L, "tip_next")),
             ]
             pb_s = 26.0
             pb_gap = 4.0
@@ -745,11 +857,12 @@ class LyricsWidget(QWidget):
             return
 
         ids_top = [
-            ("opacity", "Transparency"),
-            ("compact", "Compact mode"),
-            ("pin", "Always on top"),
-            ("min", "Hide to tray"),
-            ("close", "Quit"),
+            ("opacity", tr(L, "tip_opacity")),
+            ("compact", tr(L, "tip_compact")),
+            ("pin", pin_tip),
+            ("settings", tr(L, "tip_settings")),
+            ("min", tr(L, "tip_min")),
+            ("close", close_tip),
         ]
         total_w = len(ids_top) * btn_s + (len(ids_top) - 1) * gap
         x = cr.right() - 12.0 - total_w
@@ -769,21 +882,21 @@ class LyricsWidget(QWidget):
         by = cr.bottom() - 16.0 - btn_s
         bx = cr.left() + 14.0
         self._bottom_buttons = [
-            ControlButton("prev", QRectF(bx, by, btn_s, btn_s), "Previous"),
-            ControlButton("play", QRectF(bx + btn_s + 2, by, btn_s, btn_s), "Play / Pause"),
-            ControlButton("next", QRectF(bx + (btn_s + 2) * 2, by, btn_s, btn_s), "Next"),
+            ControlButton("prev", QRectF(bx, by, btn_s, btn_s), tr(L, "tip_prev")),
+            ControlButton("play", QRectF(bx + btn_s + 2, by, btn_s, btn_s), tr(L, "tip_play")),
+            ControlButton("next", QRectF(bx + (btn_s + 2) * 2, by, btn_s, btn_s), tr(L, "tip_next")),
         ]
 
         # Right-aligned sync nudge pill (leaves room for bottom-right resize grip)
         rx = cr.right() - 22.0
         self._bottom_buttons.append(
-            ControlButton("sync_plus", QRectF(rx - 30, by + 1, 30, btn_s - 2), "Lyrics +0.5s", "+0.5")
+            ControlButton("sync_plus", QRectF(rx - 30, by + 1, 30, btn_s - 2), tr(L, "tip_sync_plus"), "+0.5")
         )
         self._bottom_buttons.append(
-            ControlButton("sync_reset", QRectF(rx - 66, by + 1, 34, btn_s - 2), "Reset offset", "0.0s")
+            ControlButton("sync_reset", QRectF(rx - 66, by + 1, 34, btn_s - 2), tr(L, "tip_sync_reset"), "0.0s")
         )
         self._bottom_buttons.append(
-            ControlButton("sync_minus", QRectF(rx - 98, by + 1, 30, btn_s - 2), "Lyrics -0.5s", "-0.5")
+            ControlButton("sync_minus", QRectF(rx - 98, by + 1, 30, btn_s - 2), tr(L, "tip_sync_minus"), "-0.5")
         )
 
     # ------------------------------------------------------------------
@@ -828,8 +941,8 @@ class LyricsWidget(QWidget):
                 self._lyrics = None
                 self._lyrics_loading = False
                 self._line_idx = -1
-                self._title = "Waiting for music"
-                self._artist = "Spotify · Apple Music · TIDAL"
+                self._title = tr(self._lang, "waiting_title")
+                self._artist = tr(self._lang, "waiting_artist")
                 self._duration = 0.0
                 self._base_pos = 0.0
                 self._art_image = None
@@ -984,6 +1097,9 @@ class LyricsWidget(QWidget):
                 self._ensure_tick()
             self.update()
             return
+        if not immediate and time.monotonic() < self._manual_scroll_until:
+            self.update()
+            return
         stage = self._lyrics_stage_rect()
         layout = self._measure_lines(stage.width())
         if not layout or self._line_idx < 0 or self._line_idx >= len(layout):
@@ -1044,6 +1160,14 @@ class LyricsWidget(QWidget):
         if self._active and self._is_playing:
             old_idx = self._line_idx
             self._update_active_line()
+            # Resume auto-centering once manual scroll pause expires
+            if (
+                not self._compact
+                and self._manual_scroll_until > 0.0
+                and time.monotonic() >= self._manual_scroll_until
+            ):
+                self._manual_scroll_until = 0.0
+                self._recompute_scroll_target(immediate=False)
             # Repaint on line change, progress bar movement, or interlude dots
             if self._line_idx != old_idx:
                 needs_repaint = True
@@ -1126,6 +1250,9 @@ class LyricsWidget(QWidget):
 
         # Hairline bottom progress bar
         self._paint_progress(p, cr)
+
+        # Custom sleek glass hover tooltip pill (drawn above card content)
+        self._paint_tooltip(p, cr)
 
         p.restore()
 
@@ -1273,7 +1400,7 @@ class LyricsWidget(QWidget):
         text_left = ax + art_size + 15.0
         # Always reserve space for the persistent Prev/Play/Next cluster
         pb_reserve = 108.0
-        top_reserve = 124.0 * self._hover_alpha
+        top_reserve = 152.0 * self._hover_alpha
         meta_w = max(80.0, (cr.right() - 14.0 - max(18.0, top_reserve)) - text_left)
         lyric_w = max(80.0, (cr.right() - 14.0 - pb_reserve) - text_left)
 
@@ -1417,7 +1544,7 @@ class LyricsWidget(QWidget):
 
         text_left = ax + art_size + 12.0
         # Full width when not hovering; reserves compact space ONLY when hovered
-        reserve = 148.0 * self._hover_alpha
+        reserve = 176.0 * self._hover_alpha
         text_w = max(90.0, (cr.right() - 16.0 - reserve) - text_left)
 
         fm_t = QFontMetricsF(self._font_title)
@@ -1483,9 +1610,9 @@ class LyricsWidget(QWidget):
         lines = self._synced_lines()
 
         if not self._active:
-            self._draw_centered_message(bp, w, h, "Play music to show lyrics")
+            self._draw_centered_message(bp, w, h, tr(self._lang, "play_prompt"))
         elif self._lyrics_loading:
-            self._draw_centered_message(bp, w, h, "Finding synced lyrics…")
+            self._draw_centered_message(bp, w, h, tr(self._lang, "finding_lyrics"))
         elif lines:
             layout = self._measure_lines(w)
             for y_top, lh, idx in layout:
@@ -1495,14 +1622,24 @@ class LyricsWidget(QWidget):
                 text = lines[idx].get("text") or ""
                 dist = abs(idx - self._line_idx)
                 is_act = dist == 0
+                is_hov_line = idx == self._hover_lyric_idx
+
+                if is_hov_line:
+                    bp.setPen(Qt.PenStyle.NoPen)
+                    bp.setBrush(QColor(255, 255, 255, 16))
+                    bp.drawRoundedRect(QRectF(0.0, draw_y - 3.0, w, lh + 8.0), 8.0, 8.0)
+
                 if not text:
                     # Minimalist interlude indicator
-                    self._draw_interlude_dots(bp, draw_y + lh * 0.5, is_act)
+                    self._draw_interlude_dots(bp, draw_y + lh * 0.5, is_act, x_offset=8.0 if is_hov_line else 4.0)
                     continue
 
                 if is_act:
                     bp.setFont(self._font_lyric_active)
                     bp.setPen(QColor(250, 248, 244, 252))
+                elif is_hov_line:
+                    bp.setFont(self._font_lyric_near)
+                    bp.setPen(QColor(246, 244, 240, 224))
                 elif dist == 1:
                     bp.setFont(self._font_lyric_near)
                     bp.setPen(QColor(255, 255, 255, 134))
@@ -1513,11 +1650,25 @@ class LyricsWidget(QWidget):
                     bp.setFont(self._font_lyric_far)
                     bp.setPen(QColor(255, 255, 255, 44))
 
+                tx = 8.0 if is_hov_line else 0.0
+                text_w = w - 52.0 if is_hov_line else w
                 bp.drawText(
-                    QRectF(0, draw_y, w, lh + 4),
+                    QRectF(tx, draw_y, text_w, lh + 4),
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextWordWrap,
                     text,
                 )
+
+                if is_hov_line:
+                    t_lbl = _format_time(lines[idx]["time"])
+                    tc = QColor(self._accent)
+                    tc.setAlpha(205)
+                    bp.setFont(self._font_meta_sm)
+                    bp.setPen(tc)
+                    bp.drawText(
+                        QRectF(w - 46.0, draw_y, 38.0, lh + 4),
+                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                        t_lbl,
+                    )
         elif self._lyrics and self._lyrics.get("plain"):
             y = 14.0 - self._plain_scroll_y
             bp.setFont(self._font_lyric_near)
@@ -1651,6 +1802,14 @@ class LyricsWidget(QWidget):
                 p.drawLine(QPointF(-2.5, 0), QPointF(2.5, 0))
             else:
                 p.drawRoundedRect(QRectF(-5, -2.5, 10, 5), 2, 2)
+        elif icon_id == "settings":
+            p.drawEllipse(QPointF(0, 0), 2.8, 2.8)
+            for i in range(6):
+                ang = i * (math.pi / 3.0)
+                p.drawLine(
+                    QPointF(math.cos(ang) * 3.1, math.sin(ang) * 3.1),
+                    QPointF(math.cos(ang) * 5.0, math.sin(ang) * 5.0),
+                )
         elif icon_id == "opacity":
             p.drawEllipse(QPointF(0, 0), 4.6, 4.6)
             path = QPainterPath()
@@ -1694,23 +1853,124 @@ class LyricsWidget(QWidget):
             p.setPen(Qt.PenStyle.NoPen)
             p.drawPath(tri)
 
-    def _paint_progress(self, p: QPainter, cr: QRectF) -> None:
+    def _progress_bar_geometry(self, cr: QRectF) -> tuple[float, float, float]:
         left = cr.left() + 18.0
         right = cr.right() - 18.0
         y = cr.bottom() - 8.5
-        track_w = max(10.0, right - left)
+        return left, y, max(10.0, right - left)
+
+    def _progress_hit_rect(self) -> QRectF:
+        cr = self._card_rect()
+        left, y, track_w = self._progress_bar_geometry(cr)
+        return QRectF(left - 2.0, y - 6.0, track_w + 4.0, 14.0)
+
+    def _pos_for_progress_x(self, x: float) -> float:
+        cr = self._card_rect()
+        left, _, track_w = self._progress_bar_geometry(cr)
+        pct = max(0.0, min(1.0, (x - left) / track_w))
+        return pct * self._duration
+
+    def _seek_to(self, target_sec: float) -> None:
+        if not self._active or self._duration <= 0.0:
+            return
+        pos = max(0.0, min(self._duration, float(target_sec)))
+        self._base_pos = pos
+        self._base_mono = time.monotonic()
+        self._manual_scroll_until = 0.0
+        self._update_active_line()
+        self._worker.request_seek(pos)
+        self.update()
+
+    def _paint_progress(self, p: QPainter, cr: QRectF) -> None:
+        left, y, track_w = self._progress_bar_geometry(cr)
+        active_bar = self._hover_progress or self._seeking
+        bar_h = 4.0 if active_bar else 2.0
+        bar_y = y - (bar_h - 2.0) * 0.5
 
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(255, 255, 255, 20))
-        p.drawRoundedRect(QRectF(left, y, track_w, 2.0), 1.0, 1.0)
+        p.setBrush(QColor(255, 255, 255, 34 if active_bar else 20))
+        p.drawRoundedRect(QRectF(left, bar_y, track_w, bar_h), bar_h * 0.5, bar_h * 0.5)
 
         if self._active and self._duration > 0.0:
             pct = max(0.0, min(1.0, self._current_pos() / self._duration))
+            if self._seeking:
+                pct = max(0.0, min(1.0, (self._hover_progress_x - left) / track_w))
             if pct > 0.002:
                 fill_c = QColor(self._accent)
-                fill_c.setAlpha(215)
+                fill_c.setAlpha(235 if active_bar else 215)
                 p.setBrush(fill_c)
-                p.drawRoundedRect(QRectF(left, y, track_w * pct, 2.0), 1.0, 1.0)
+                p.drawRoundedRect(QRectF(left, bar_y, track_w * pct, bar_h), bar_h * 0.5, bar_h * 0.5)
+            if active_bar:
+                cx = left + track_w * pct
+                p.setBrush(QColor(250, 248, 244, 250))
+                p.drawEllipse(QPointF(cx, y + 1.0), 4.0, 4.0)
+
+    def _schedule_tooltip(self, text: str, anchor: QPointF) -> None:
+        if not text:
+            self._hide_tooltip()
+            return
+        if text == self._tooltip_text and self._tooltip_visible:
+            self._tooltip_anchor = anchor
+            self.update()
+            return
+        self._tooltip_text = text
+        self._tooltip_anchor = anchor
+        self._tooltip_visible = False
+        self._tooltip_timer.start(130)
+
+    def _show_tooltip_now(self) -> None:
+        if self._tooltip_text and (self._hover or self._seeking):
+            self._tooltip_visible = True
+            self.update()
+
+    def _hide_tooltip(self) -> None:
+        self._tooltip_timer.stop()
+        if self._tooltip_visible or self._tooltip_text:
+            self._tooltip_visible = False
+            self._tooltip_text = ""
+            self.update()
+
+    def _paint_tooltip(self, p: QPainter, cr: QRectF) -> None:
+        if not self._tooltip_visible or not self._tooltip_text:
+            return
+        fm = QFontMetricsF(self._font_tooltip)
+        tw = fm.horizontalAdvance(self._tooltip_text)
+        pw = tw + 14.0
+        ph = 22.0
+        ax, ay = self._tooltip_anchor.x(), self._tooltip_anchor.y()
+        # Keep pill strictly inside the rounded card
+        px = max(cr.left() + 8.0, min(cr.right() - pw - 8.0, ax - pw * 0.5))
+        py = ay - ph - 8.0
+        if py < cr.top() + 8.0:
+            py = ay + 18.0
+        if py + ph > cr.bottom() - 6.0:
+            py = cr.bottom() - ph - 6.0
+
+        pill = QRectF(px, py, pw, ph)
+        p.setPen(QPen(QColor(255, 255, 255, 34), 1.0))
+        p.setBrush(QColor(18, 19, 25, 240))
+        p.drawRoundedRect(pill, 7.0, 7.0)
+
+        p.setFont(self._font_tooltip)
+        p.setPen(QColor(246, 244, 240, 242))
+        p.drawText(pill, Qt.AlignmentFlag.AlignCenter, self._tooltip_text)
+
+    def _hit_lyric_line(self, pos: QPointF) -> int:
+        if self._compact or not self._active:
+            return -1
+        lines = self._synced_lines()
+        if not lines:
+            return -1
+        stage = self._lyrics_stage_rect()
+        if not stage.contains(pos):
+            return -1
+        layout = self._measure_lines(stage.width())
+        local_y = pos.y() - stage.top()
+        for y_top, lh, idx in layout:
+            draw_y = y_top - self._scroll_y
+            if draw_y - 4.0 <= local_y <= draw_y + lh + 6.0:
+                return idx
+        return -1
 
     # ------------------------------------------------------------------
     # Mouse, Wheel, & Drag/Resize Events
@@ -1779,9 +2039,12 @@ class LyricsWidget(QWidget):
         super().enterEvent(event)
 
     def leaveEvent(self, event) -> None:
-        if not self._resizing and not self._dragging:
+        if not self._resizing and not self._dragging and not self._seeking:
             self._hover = False
             self._hover_btn_id = None
+            self._hover_progress = False
+            self._hover_lyric_idx = -1
+            self._hide_tooltip()
             self.setCursor(Qt.CursorShape.ArrowCursor)
             self._animate_hover(0.0)
         super().leaveEvent(event)
@@ -1792,6 +2055,15 @@ class LyricsWidget(QWidget):
             btn = self._hit_button(pos)
             if btn is not None:
                 self._pressed_btn_id = btn.id
+                self._hide_tooltip()
+                self.update()
+                return
+            if self._active and self._duration > 0.0 and self._progress_hit_rect().contains(pos):
+                self._seeking = True
+                self._hover_progress_x = pos.x()
+                target = self._pos_for_progress_x(pos.x())
+                self._schedule_tooltip(_format_time(target), QPointF(pos.x(), self._progress_bar_geometry(self._card_rect())[1] - 4.0))
+                self._show_tooltip_now()
                 self.update()
                 return
             edges = self._detect_resize_edges(pos)
@@ -1801,16 +2073,29 @@ class LyricsWidget(QWidget):
                 self._resize_start_pos = event.globalPosition().toPoint()
                 self._resize_start_geo = self.geometry()
                 self.setCursor(self._cursor_for_edges(edges))
+                self._hide_tooltip()
                 return
             if self._card_rect().contains(pos):
                 self._dragging = True
                 self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+                self._drag_start_pos = pos
+                self._drag_moved = False
+                self._hide_tooltip()
                 self.setCursor(Qt.CursorShape.ClosedHandCursor)
                 return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
         pos = event.position()
+        if self._seeking:
+            self._hover_progress_x = pos.x()
+            target = self._pos_for_progress_x(pos.x())
+            self._tooltip_text = _format_time(target)
+            self._tooltip_anchor = QPointF(pos.x(), self._progress_bar_geometry(self._card_rect())[1] - 4.0)
+            self._tooltip_visible = True
+            self.update()
+            return
+
         if self._resizing:
             delta = event.globalPosition().toPoint() - self._resize_start_pos
             geo = self._resize_start_geo
@@ -1850,6 +2135,8 @@ class LyricsWidget(QWidget):
             return
 
         if self._dragging:
+            if (pos - self._drag_start_pos).manhattanLength() > 4:
+                self._drag_moved = True
             self.move(event.globalPosition().toPoint() - self._drag_offset)
             return
 
@@ -1857,17 +2144,57 @@ class LyricsWidget(QWidget):
         new_id = btn.id if btn else None
         if new_id != self._hover_btn_id:
             self._hover_btn_id = new_id
-            self.setToolTip(btn.tooltip if btn else "")
             self.update()
 
         if btn is not None:
+            self._hover_progress = False
+            self._hover_lyric_idx = -1
             self.setCursor(Qt.CursorShape.PointingHandCursor)
-        else:
-            edges = self._detect_resize_edges(pos)
-            self.setCursor(self._cursor_for_edges(edges))
+            self._schedule_tooltip(btn.tooltip, QPointF(btn.rect.center().x(), btn.rect.top()))
+            return
+
+        if self._active and self._duration > 0.0 and self._progress_hit_rect().contains(pos):
+            self._hover_progress = True
+            self._hover_progress_x = pos.x()
+            self._hover_lyric_idx = -1
+            target = self._pos_for_progress_x(pos.x())
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self._schedule_tooltip(
+                _format_time(target),
+                QPointF(pos.x(), self._progress_bar_geometry(self._card_rect())[1] - 4.0),
+            )
+            self._tooltip_visible = True
+            self.update()
+            return
+
+        if self._hover_progress:
+            self._hover_progress = False
+            self.update()
+
+        l_idx = self._hit_lyric_line(pos)
+        if l_idx != self._hover_lyric_idx:
+            self._hover_lyric_idx = l_idx
+            self.update()
+        if l_idx >= 0:
+            lines = self._synced_lines()
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            if l_idx < len(lines):
+                t_str = _format_time(lines[l_idx]["time"])
+                self._schedule_tooltip(tr(self._lang, "tip_seek_line", time=t_str), QPointF(pos.x(), pos.y() - 4.0))
+            return
+
+        self._hide_tooltip()
+        edges = self._detect_resize_edges(pos)
+        self.setCursor(self._cursor_for_edges(edges))
 
     def mouseReleaseEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
+            if self._seeking:
+                self._seeking = False
+                target = self._pos_for_progress_x(event.position().x())
+                self._seek_to(target)
+                self._hide_tooltip()
+                return
             if self._pressed_btn_id is not None:
                 pid = self._pressed_btn_id
                 self._pressed_btn_id = None
@@ -1883,20 +2210,46 @@ class LyricsWidget(QWidget):
                 self._save_state()
                 return
             if self._dragging:
+                moved = getattr(self, "_drag_moved", True)
                 self._dragging = False
                 self.setCursor(Qt.CursorShape.ArrowCursor)
+                if not moved:
+                    l_idx = self._hit_lyric_line(event.position())
+                    lines = self._synced_lines()
+                    if 0 <= l_idx < len(lines):
+                        self._seek_to(max(0.0, lines[l_idx]["time"] - self._sync_offset))
+                        return
                 self._save_state()
                 return
         super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
-            if self._hit_button(event.position()) is None and self._card_rect().contains(event.position()):
+            if (
+                self._hit_button(event.position()) is None
+                and not self._progress_hit_rect().contains(event.position())
+                and self._hit_lyric_line(event.position()) < 0
+                and self._card_rect().contains(event.position())
+            ):
                 self._toggle_compact()
                 return
         super().mouseDoubleClickEvent(event)
 
     def wheelEvent(self, event) -> None:
+        lines = self._synced_lines()
+        if lines and not self._compact:
+            stage = self._lyrics_stage_rect()
+            layout = self._measure_lines(stage.width())
+            if layout:
+                total_h = layout[-1][0] + layout[-1][1]
+                min_y = -stage.height() * 0.45
+                max_y = max(min_y, total_h - stage.height() * 0.55)
+                delta = -event.angleDelta().y() * 0.45
+                self._scroll_y = max(min_y, min(max_y, self._scroll_y + delta))
+                self._scroll_animating = False
+                self._manual_scroll_until = time.monotonic() + 4.0
+                self.update()
+                return
         if self._lyrics and not self._lyrics.get("synced") and self._lyrics.get("plain"):
             delta = -event.angleDelta().y() * 0.45
             self._plain_scroll_y = max(0.0, self._plain_scroll_y + delta)
@@ -1939,6 +2292,8 @@ class LyricsWidget(QWidget):
             self._toggle_compact()
         elif bid == "opacity":
             self._cycle_opacity()
+        elif bid == "settings":
+            self.open_settings()
         elif bid == "prev":
             self._worker.request_action("prev")
         elif bid == "play":

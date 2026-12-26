@@ -240,6 +240,16 @@ class SpotifySMTC:
             return bool(await session.try_skip_previous_async())
         return False
 
+    async def _seek_async(self, position_sec: float) -> bool:
+        manager = await self._ensure_manager()
+        found = _find_active_session(manager, self._active_app_id)
+        if found is None:
+            return False
+        session, _, _ = found
+        # WinRT expects playback position in 100-nanosecond ticks
+        ticks = max(0, int(round(position_sec * 10_000_000)))
+        return bool(await session.try_change_playback_position_async(ticks))
+
     def get_state(self) -> dict[str, Any]:
         """Fetch current Spotify playback state; resets cached manager on COM error."""
         try:
@@ -256,6 +266,14 @@ class SpotifySMTC:
         """Trigger play_pause, next, or prev on the Spotify SMTC session."""
         try:
             return self._run(self._media_action_async(action))
+        except Exception:
+            self._manager = None
+            return False
+
+    def seek(self, position_sec: float) -> bool:
+        """Seek active SMTC session to position_sec."""
+        try:
+            return self._run(self._seek_async(position_sec))
         except Exception:
             self._manager = None
             return False
