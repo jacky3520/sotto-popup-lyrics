@@ -7,7 +7,21 @@ import sys
 from pathlib import Path
 from typing import Any
 
-BASE_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+def _resolve_base_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        if sys.platform == "darwin":
+            d = Path.home() / "Library" / "Application Support" / "Sotto"
+            d.mkdir(parents=True, exist_ok=True)
+            return d
+        if sys.platform != "win32":
+            d = Path.home() / ".config" / "sotto"
+            d.mkdir(parents=True, exist_ok=True)
+            return d
+        return Path(sys.executable).parent
+    return Path(__file__).parent
+
+
+BASE_DIR = _resolve_base_dir()
 SETTINGS_PATH = BASE_DIR / "settings.json"
 
 DEFAULTS: dict[str, Any] = {

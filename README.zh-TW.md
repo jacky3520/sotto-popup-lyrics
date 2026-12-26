@@ -47,7 +47,7 @@
 
 ## 怎麼安裝
 
-> **目前僅支援 Windows 10 / 11**，暫不支援 macOS 與 Linux。
+> **Windows 10 / 11** *（穩定版）* · **macOS / Linux** *（[Releases 提供 Beta 測試版](https://github.com/jacky3520/sotto/releases)，Linux 需安裝 `playerctl`）*
 
 1. 點這裡 [**下載 Windows 版**](https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe)，會得到一個 **`Sotto.exe`** 檔案。
 2. 把它放在任何你喜歡的位置（例如「桌面」或「文件」資料夾）。

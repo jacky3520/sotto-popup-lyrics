@@ -1,4 +1,4 @@
-name: Build Windows App
+name: Build Releases
 
 on:
   push:
@@ -13,36 +13,86 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
-
-      - name: Build standalone Sotto.exe
+      - name: Build Sotto.exe
         run: |
           pyinstaller --noconfirm --clean --onefile --windowed `
             --name Sotto `
             --icon app.ico `
             --add-data "app_icon.png;." `
             main.py
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Sotto-Windows
           path: dist/Sotto.exe
 
-      - name: Attach to GitHub Release (on tags)
-        if: startsWith(github.ref, 'refs/tags/')
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build Sotto.app (Beta)
+        run: |
+          pyinstaller --noconfirm --clean --onedir --windowed \
+            --name Sotto \
+            --osx-bundle-identifier com.jacky3520.sotto \
+            --add-data "app_icon.png:." \
+            main.py
+          ditto -c -k --sequesterRsrc --keepParent dist/Sotto.app dist/Sotto-macOS-beta.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sotto-macOS-beta
+          path: dist/Sotto-macOS-beta.zip
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build Sotto-Linux-beta
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed \
+            --name Sotto-Linux-beta \
+            --add-data "app_icon.png:." \
+            main.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sotto-Linux-beta
+          path: dist/Sotto-Linux-beta
+
+  release:
+    needs: [build-windows, build-macos, build-linux]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/Sotto.exe
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
+          files: |
+            artifacts/Sotto-Windows/Sotto.exe
+            artifacts/Sotto-macOS-beta/Sotto-macOS-beta.zip
+            artifacts/Sotto-Linux-beta/Sotto-Linux-beta

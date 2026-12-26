@@ -47,7 +47,7 @@ Double-click anywhere on the window to fold it into a clean floating bar — son
 
 ## How to install.
 
-> **Windows 10 & 11 only.** Sotto does not run on macOS or Linux yet.
+> **Windows 10 & 11** *(stable)* · **macOS & Linux** *([beta available in Releases](https://github.com/jacky3520/sotto/releases) — testing in progress; Linux uses `playerctl`)*
 
 1. Click [**Download for Windows**](https://github.com/jacky3520/sotto/releases/latest/download/Sotto.exe) to save **`Sotto.exe`**.
 2. Move it wherever you like — your **Desktop** or **Documents** folder works great.

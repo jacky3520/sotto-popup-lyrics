@@ -11,7 +11,21 @@ from typing import Any, Optional
 
 import requests
 
-BASE_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+def _resolve_base_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        if sys.platform == "darwin":
+            d = Path.home() / "Library" / "Application Support" / "Sotto"
+            d.mkdir(parents=True, exist_ok=True)
+            return d
+        if sys.platform != "win32":
+            d = Path.home() / ".config" / "sotto"
+            d.mkdir(parents=True, exist_ok=True)
+            return d
+        return Path(sys.executable).parent
+    return Path(__file__).parent
+
+
+BASE_DIR = _resolve_base_dir()
 CACHE_DIR = BASE_DIR / "cache"
 LRC_LINE_RE = re.compile(r"\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]")
 LRCLIB_HEADERS = {

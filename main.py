@@ -46,7 +46,13 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 from lyrics_client import fetch_lyrics
 from settings_store import load_settings, save_settings
-from spotify_smtc import SpotifySMTC
+
+if sys.platform == "win32":
+    from spotify_smtc import SpotifySMTC as MediaBackend
+elif sys.platform == "darwin":
+    from player_macos import MacOSPlayer as MediaBackend
+else:
+    from player_linux import LinuxPlayer as MediaBackend
 
 # ---------------------------------------------------------------------------
 # Design tokens (smoked obsidian glass + warm champagne default accent)
@@ -57,7 +63,12 @@ CARD_RADIUS_COMPACT = 18.0
 OPACITY_PRESETS = (0.78, 0.90, 0.62, 0.44)
 DEFAULT_ACCENT = QColor(232, 213, 181)  # Warm champagne ivory
 
-FONT_FAMILIES = ["Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "PingFang TC"]
+if sys.platform == "win32":
+    FONT_FAMILIES = ["Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "PingFang TC"]
+elif sys.platform == "darwin":
+    FONT_FAMILIES = ["SF Pro Display", "SF Pro Text", "Helvetica Neue", "PingFang TC", "Apple SD Gothic Neo"]
+else:
+    FONT_FAMILIES = ["Inter", "Noto Sans", "Noto Sans CJK TC", "DejaVu Sans"]
 COMPACT_HEIGHT = 96 + SHADOW_PAD * 2
 
 
@@ -186,7 +197,9 @@ def _expo_out(t: float) -> float:
 
 
 def _set_click_through(hwnd: int, enabled: bool) -> None:
-    """Toggle WS_EX_TRANSPARENT so mouse clicks pass through when locked."""
+    """Toggle WS_EX_TRANSPARENT on Windows so mouse clicks pass through when locked."""
+    if sys.platform != "win32":
+        return
     try:
         GWL_EXSTYLE = -20
         WS_EX_TRANSPARENT = 0x00000020
@@ -240,7 +253,7 @@ class SMTCWorker(QThread):
         self._running = False
 
     def run(self) -> None:
-        smtc = SpotifySMTC()
+        smtc = MediaBackend()
         try:
             while self._running:
                 if self._pending_action:
@@ -560,7 +573,16 @@ class LyricsWidget(QWidget):
     def _toggle_click_through(self) -> None:
         self._click_through = not self._click_through
         self._act_lock.setChecked(self._click_through)
-        _set_click_through(int(self.winId()), self._click_through)
+        if sys.platform == "win32":
+            _set_click_through(int(self.winId()), self._click_through)
+        else:
+            was_visible = self.isVisible()
+            pos = self.pos()
+            self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, self._click_through)
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+            self.move(pos)
+            if was_visible:
+                self.show()
         if self._click_through:
             self._hover = False
             self._animate_hover(0.0)
@@ -1855,17 +1877,35 @@ class LyricsWidget(QWidget):
             self._update_active_line()
 
 
-def _acquire_single_instance() -> Optional[int]:
-    """Ensure only one lyrics widget runs at a time via a named Win32 mutex."""
-    ERROR_ALREADY_EXISTS = 183
-    kernel32 = ctypes.windll.kernel32
-    handle = kernel32.CreateMutexW(None, False, "Local\\SpotifyPopupLyricsMutex")
-    if not handle:
+def _acquire_single_instance() -> Any:
+    """Ensure only one lyrics widget runs at a time."""
+    if sys.platform == "win32":
+        ERROR_ALREADY_EXISTS = 183
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.CreateMutexW(None, False, "Local\\SpotifyPopupLyricsMutex")
+        if not handle:
+            return None
+        if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+            kernel32.CloseHandle(handle)
+            return None
+        return handle
+    try:
+        import fcntl
+        lock_file = open("/tmp/sotto.lock", "w")
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return lock_file
+    except OSError:
         return None
-    if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
-        kernel32.CloseHandle(handle)
-        return None
-    return handle
+
+
+def _release_single_instance(handle: Any) -> None:
+    if sys.platform == "win32":
+        ctypes.windll.kernel32.CloseHandle(handle)
+    else:
+        try:
+            handle.close()
+        except Exception:
+            pass
 
 
 def main() -> None:
@@ -1882,7 +1922,7 @@ def main() -> None:
     if not follow_flag:
         widget.show()
     exit_code = app.exec()
-    ctypes.windll.kernel32.CloseHandle(mutex)
+    _release_single_instance(mutex)
     sys.exit(exit_code)
 
 
